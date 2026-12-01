@@ -1,0 +1,44 @@
+# 2026-12-01 18:39:13 | clone of 03ea25b
+# 目录: /tmp/m7-clean/repo2（工作区之外；无 .env，密钥只经环境变量）
+
+$ uv sync --all-extras      # 按 README 的安装命令
+ + typing-extensions==4.16.0
+ + typing-inspection==0.4.5
+ + uvicorn==0.55.0
+
+$ uv run pytest tests -q
+........................................................................ [ 87%]
+..........................................                               [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_language_templates.py:223: csharp 工具链不可用: dotnet
+SKIPPED [1] tests/integration/test_language_templates.py:223: go 工具链不可用: go
+SKIPPED [1] tests/integration/test_language_templates.py:223: rust 工具链不可用: cargo
+SKIPPED [1] tests/integration/test_sandbox_docker.py:30: Docker 不可用：docker 命令不存在（安装 Docker Desktop 后可用）
+326 passed, 4 skipped in 79.27s (0:01:19)
+# 2026-12-01 18:40:42 | clone of 03ea25b
+# 目录: /tmp/m7-clean/repo2（工作区之外；无 .env，密钥只经环境变量）
+
+$ uv run devagent evals run --task py-cli-calc --report /tmp/m7-clean/one2.md
+2026-12-01 18:40:52 [warning  ] model_price_unknown            model=deepseek-flash
+2026-12-01 18:42:49 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-01 18:43:38 [info     ] eval_task_done                 reason= status=pass task=py-cli-calc
+┏━━━━━━━━━━━━━┳━━━━━━┳━━━━━━┳━━━━━━┳━━━━━━━━┳━━━━━━┓
+┃ 任务        ┃ 状态 ┃ 步数 ┃ 耗时 ┃ tokens ┃ 说明 ┃
+┡━━━━━━━━━━━━━╇━━━━━━╇━━━━━━╇━━━━━━╇━━━━━━━━╇━━━━━━┩
+│ py-cli-calc │ 通过 │ 11   │ 173s │ 81,984 │      │
+└─────────────┴──────┴──────┴──────┴────────┴──────┘
+
+通过 1 / 失败 0 / 跳过 0　通过率 100%　加权得分 1.00
+报告：/tmp/m7-clean/one2.md
+
+$ cd runs/<id>/workspace && uv run --no-sync pytest -q
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+19 passed, 2 warnings in 1.16s
+
+$ git log --oneline
+adea0f9 feat(T5): 补 README 安装/运行/测试三节
+9280059 feat(T4): 补 pytest 测试：compute/format_number 单元 + CLI 子进程集成
+478dfa3 feat(T3): 接通 argparse 四个子命令、结果输出与除零错误路径
+e6c6042 feat(T2): 实现 compute 与 format_number 纯函数
+2e5a0c7 feat(T1): 建 src 布局骨架与打包元数据，让 calc 命令可被 uv 解析

@@ -23,7 +23,20 @@ Suite = Literal["init", "install", "build", "test", "lint", "format", "run"]
 
 _PYTEST_FAILED = re.compile(r"^FAILED\s+(\S+)(?:\s+-\s+(.*))?$")
 _PYTEST_ERROR = re.compile(r"^ERROR\s+(\S+)(?:\s+-\s+(.*))?$")
-_ERROR_HINT = re.compile(r"(Error|Exception|error:|assert|FAILED|panic)", re.IGNORECASE)
+# 各测试框架的"真正的失败行"长相不同：pytest 用 E 行，go 用 --- FAIL，
+# vitest/jest 用 FAIL + AssertionError，maven 用 [ERROR]。
+_FAILURE_LINE = re.compile(
+    r"(AssertionError|^FAIL\b|^\s*FAIL\s|^-{2,}\s*FAIL|--- FAIL|^E\s|error TS\d+|"
+    r"\[ERROR\]|Traceback \(most recent call last\)|expected .* (?:to be|but got))",
+    re.IGNORECASE,
+)
+# 各测试框架的"真正的失败行"长相不同：pytest 用 E 行，go 用 --- FAIL，
+# vitest/jest 用 FAIL + AssertionError，maven 用 [ERROR]。
+_FAILURE_LINE = re.compile(
+    r"(AssertionError|^FAIL\b|^\s*FAIL\s|^-{2,}\s*FAIL|--- FAIL|^E\s|error TS\d+|"
+    r"\[ERROR\]|Traceback \(most recent call last\)|expected .* (?:to be|but got))",
+    re.IGNORECASE,
+)
 
 
 class TestRunArgs(BaseModel):
@@ -158,41 +171,39 @@ class TestRun(BaseTool):
                     name = match.group(1)
                     found.setdefault(name, (match.group(2) or "").strip()[:300])
         if found:
-            context = TestRun._error_context(text)
+            context = TestRun._failure_excerpt(text)
             return [
                 {"name": name, "message": (message or context)}
                 for name, message in found.items()
             ]
 
-        hint = ""
-        for line in text.splitlines():
-            if _ERROR_HINT.search(line):
-                hint = line.strip()[:300]
-                break
-        if exit_code == 127 and not hint:
+        # 解析不出结构化失败时，必须给出"能直接定位"的片段。
+        # 只取第一行不够：vitest 的 AssertionError 只是现象，位置信息在下一行；
+        # 只取尾部也不够：尾部往往是汇总。_failure_excerpt 两者都带。
+        excerpt = TestRun._failure_excerpt(text)
+        if exit_code == 127 and not excerpt:
             # 127 = command not found。多数情况是依赖没装，而不是代码写错
-            hint = "命令不存在（exit 127）：依赖可能还没安装，先跑 install 套件"
-        if not hint:
-            # 解析不出结构化失败时，**必须**把输出尾部带上。
-            # 实测教训：`go test ./...` 失败时输出是 "--- FAIL: ... / FAIL"，
-            # 既没有 pytest 的 FAILED 行也不含 "Error"，于是这里只回了"退出码 1"。
-            # 调试器连续两轮在零信息条件下盲改（go-cli-wordcount 任务白烧 2 轮）。
-            hint = TestRun._tail(text) or f"退出码 {exit_code}（无输出）"
-        return [{"name": suite, "message": hint}]
+            excerpt = "命令不存在（exit 127）：依赖可能还没安装，先跑 install 套件"
+        return [{"name": suite, "message": excerpt or f"退出码 {exit_code}（无输出）"}]
 
     @staticmethod
-    def _tail(text: str, lines: int = 12, limit: int = 900) -> str:
-        """取输出尾部若干非空行——失败原因通常在最后几行。"""
-        picked = [line.rstrip() for line in text.splitlines() if line.strip()]
-        return "\n".join(picked[-lines:])[:limit]
+    def _failure_excerpt(text: str, limit: int = 1400) -> str:
+        """从输出里挑出"能直接定位问题"的行。
 
-    @staticmethod
-    def _error_context(text: str, limit: int = 800) -> str:
-        """pytest 的 FAILED 行会把消息截断成 'ImportE...'，真正的原因在 E 行里。"""
-        picked = [
-            line.strip()
-            for line in text.splitlines()
-            if line.strip().startswith("E ") or "Error" in line
-        ]
-        return "\n".join(picked[:8])[:limit]
+        只取尾部是不行的：vitest 的失败详情在输出中段，尾部 12 行全是
+        "Test Files 1 failed / Tests 7 failed" 这类汇总，调试器看了等于没看
+        （实测因此连续 3 轮给出"package.json 不是合法 JSON""src 不存在"等错误猜测）。
+        所以：先抓失败行，再补尾部几行作为上下文。
+        """
+        lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+        if not lines:
+            return ""
+        hits = [line.strip() for line in lines if _FAILURE_LINE.search(line)]
+        tail = lines[-4:]
+        chunks: list[str] = []
+        if hits:
+            chunks.extend(hits[:10])
+            chunks.append("…")
+        chunks.extend(tail)
+        return "\n".join(chunks)[:limit]
 

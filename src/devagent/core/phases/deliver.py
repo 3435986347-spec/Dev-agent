@@ -63,7 +63,13 @@ class DeliverPhase:
 
     async def run(self, state: RunState) -> PhaseOutcome:
         await self._ensure_readme(state)
+        if not self._readme_ok():
+            # README 缺「安装/运行/测试」三节不是代码问题，交给 FIX 只会空转
+            # （实测：go 任务的 README 写成了「构建/用法」，deliver 连失败 4 次直到 blocked）
+            await self._ensure_readme(state, force=True)
         dod = await self._check_dod(state)
+        # 用当前文件重新判定，避免依赖干净副本里的那份拷贝
+        dod["readme"] = self._readme_ok()
         state.dod = dod
         # None = 该项不适用（例如 CLI 项目没有 dev_server），不是失败
         verified = not any(value is False for value in dod.values())
@@ -98,15 +104,27 @@ class DeliverPhase:
         return GuardResult(ok=True)
 
     # ------------------------------------------------------------------ #
-    async def _ensure_readme(self, state: RunState) -> None:
+    def _readme_ok(self) -> bool:
         readme = self.ctx.workspace / "README.md"
-        if readme.exists():
+        if not readme.is_file():
+            return False
+        text = readme.read_text(encoding="utf-8", errors="replace")
+        return all(keyword in text for keyword in ("安装", "运行", "测试"))
+
+    async def _ensure_readme(self, state: RunState, *, force: bool = False) -> None:
+        readme = self.ctx.workspace / "README.md"
+        if readme.exists() and not force:
             return
         step = self.ctx.begin_step(state)
+        existing = ""
+        if readme.exists():
+            existing = readme.read_text(encoding="utf-8", errors="replace")[:4000]
         brief = (
             f"## 规格\n\n{self.ctx.read_artifact('spec.md')}\n\n"
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
-            "请写一份 README：必须包含「安装」「运行」「测试」三节，命令要与项目实际一致。"
+            + (f"## 现有 README（需要保留其中的有效信息）\n\n{existing}\n\n" if existing else "")
+            + "请写一份 README：必须包含「安装」「运行」「测试」三节（标题就叫这三个词），"
+            "命令要与项目实际一致。"
         )
         doc = await self.ctx.llm.structured(
             self.ctx.roles.messages("coder", brief),
@@ -119,7 +137,7 @@ class DeliverPhase:
         content = f"# {doc.title}\n\n{doc.body.strip()}\n"
         result = await self.ctx.tools.call(
             "fs_write",
-            {"path": "README.md", "content": content},
+            {"path": "README.md", "content": content, "allow_overwrite": True},
             self.ctx.tool_ctx(),
             phase=self.phase,
             step=step,

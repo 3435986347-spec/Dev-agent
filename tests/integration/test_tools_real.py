@@ -241,3 +241,29 @@ async def test_git_commit_without_changes_is_not_an_error(env) -> None:
     second = await registry.call("git", {"sub": "commit", "message": "feat: again"}, ctx)
     assert second.ok, second.summary
     assert "无改动" in second.summary
+
+
+async def test_test_run_extracts_error_from_middle_of_output(env) -> None:
+    """回归：失败详情在输出中段时，不能只回尾部汇总。
+
+    实测：vitest 的 AssertionError 在中段，尾部是 "Tests 7 failed" 汇总，
+    调试器只看到汇总，连续 3 轮猜错根因（"package.json 不是合法 JSON" 等）。
+    """
+    registry, ctx, _ = env
+    fake = (
+        "import sys; "
+        "print(' RUN  v1.0'); "
+        "print(' FAIL  tests/a.test.ts > formatJson > endsWith'); "
+        "print('AssertionError: expected false to be true'); "
+        "print('  at tests/a.test.ts:89:34'); "
+        "print(' Test Files  1 failed (1)'); "
+        "print('      Tests  7 failed | 2 passed (9)'); "
+        "sys.exit(1)"
+    )
+    result = await registry.call(
+        "test_run", {"suite": "test", "command": f"python3 -c \"{fake}\""}, ctx
+    )
+    assert not result.ok
+    message = result.data["failures"][0]["message"]
+    assert "AssertionError: expected false to be true" in message
+    assert "at tests/a.test.ts:89:34" in message
