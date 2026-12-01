@@ -10,15 +10,18 @@ from __future__ import annotations
 
 from typing import Any
 
-_MAX_DEPTH = 12
+_MAX_DEPTH = 40
 
 
 def _resolve(
     node: Any, defs: dict[str, Any], seen: frozenset[str], depth: int
 ) -> Any:
-    if depth > _MAX_DEPTH:
-        return {"type": "object"}
+    # 深度保护只作用于**结构节点**（dict/list）。曾经的写法把标量也一并替换成
+    # {"type": "object"}，导致 `minLength: 1` 变成 `minLength: {"type":"object"}`，
+    # 整个 function schema 被服务端判为非法（HTTP 400）。
     if isinstance(node, dict):
+        if depth > _MAX_DEPTH:
+            return {"type": "object"}
         ref = node.get("$ref")
         if isinstance(ref, str):
             name = ref.rsplit("/", 1)[-1]
@@ -39,6 +42,8 @@ def _resolve(
             if key != "$defs"
         }
     if isinstance(node, list):
+        if depth > _MAX_DEPTH:
+            return []
         return [_resolve(item, defs, seen, depth + 1) for item in node]
     return node
 

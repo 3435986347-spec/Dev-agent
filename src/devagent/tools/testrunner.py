@@ -119,6 +119,12 @@ class TestRun(BaseTool):
 
         config = ctx.language
         if config is None:
+            # run 开始时工作区是空的，语言检测必然失败；到这里才检测才有意义
+            from devagent.lang.registry import LanguageRegistry
+
+            config = LanguageRegistry.load().detect(ctx.workspace)
+            ctx.language = config
+        if config is None:
             return None, 0.0, False
 
         cmd = config.command_for(args.suite)
@@ -146,7 +152,11 @@ class TestRun(BaseTool):
                     name = match.group(1)
                     found.setdefault(name, (match.group(2) or "").strip()[:300])
         if found:
-            return [{"name": name, "message": message} for name, message in found.items()]
+            context = TestRun._error_context(text)
+            return [
+                {"name": name, "message": (message or context)}
+                for name, message in found.items()
+            ]
 
         hint = ""
         for line in text.splitlines():
@@ -154,3 +164,14 @@ class TestRun(BaseTool):
                 hint = line.strip()[:300]
                 break
         return [{"name": suite, "message": hint or f"退出码 {exit_code}"}]
+
+    @staticmethod
+    def _error_context(text: str, limit: int = 800) -> str:
+        """pytest 的 FAILED 行会把消息截断成 'ImportE...'，真正的原因在 E 行里。"""
+        picked = [
+            line.strip()
+            for line in text.splitlines()
+            if line.strip().startswith("E ") or "Error" in line
+        ]
+        return "\n".join(picked[:8])[:limit]
+

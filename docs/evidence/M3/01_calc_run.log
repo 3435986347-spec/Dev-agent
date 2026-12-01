@@ -1,0 +1,33 @@
+# 2026-12-01 15:39:38 | commit: 0c83347
+# 模型: deepseek-flash | run: 20261201-151727-75a2
+
+$ devagent status
+                        run 20261201-151727-75a2                        
+ 状态      done                                                         
+ 模式      real                                                         
+ 步数      18                                                           
+ tokens    94375（prompt 66596 / completion 27779）                     
+ 成本      $0.000000                                                    
+ LLM 调用  16                                                           
+ 修复轮次  2/3                                                          
+ DoD       install=通过  build=通过  test=通过  run=未验证  readme=通过 
+
+产物：deliverable.json、design.json、design.md、dod.json、plan.json、plan.md、re
+port.md、review.json、spec.md、verify.json
+
+$ cd workspace && uv run --no-sync pytest -q
+......................                                                   [100%]
+22 passed in 1.31s
+
+$ uv run --no-sync calc mul 6 7 / calc div 3 0
+42
+error: division by zero
+div 退出码=2
+
+$ git log --oneline
+750c7fc feat(T6): 补 README 安装/运行/测试三节与启动说明
+d6ebcc7 feat(T5): 补 CLI 集成测试与 subprocess 端到端测试
+2cbadfe feat(T4): 补 core 单元测试
+a0fb33c feat(T3): 写 pyproject.toml 并验证 console script
+2ade188 feat(T2): 实现 CLI 子命令与 python -m 入口
+67a05af feat(T1): 建包骨架与 core 运算纯函数

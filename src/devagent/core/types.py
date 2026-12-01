@@ -63,8 +63,12 @@ class Usage(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     cached_tokens: int = 0
+    # 推理模型（如 deepseek-flash）的思考 token，已包含在 completion_tokens 里
+    reasoning_tokens: int = 0
     cost_usd: float = 0.0
     calls: int = 0
+    # 只要有任一次调用的模型没有价目，整体成本就不可信，报告里必须说明
+    cost_known: bool = True
 
     @property
     def total_tokens(self) -> int:
@@ -74,8 +78,10 @@ class Usage(BaseModel):
         self.prompt_tokens += other.prompt_tokens
         self.completion_tokens += other.completion_tokens
         self.cached_tokens += other.cached_tokens
+        self.reasoning_tokens += other.reasoning_tokens
         self.cost_usd = round(self.cost_usd + other.cost_usd, 6)
         self.calls += other.calls
+        self.cost_known = self.cost_known and other.cost_known
 
 
 class Budget(BaseModel):

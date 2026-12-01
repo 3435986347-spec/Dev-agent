@@ -35,6 +35,8 @@ def build_stats(state: RunState) -> dict[str, Any]:
             "total": state.usage.total_tokens,
         },
         "cost_usd": round(state.usage.cost_usd, 6),
+        "cost_known": state.usage.cost_known,
+        "reasoning_tokens": state.usage.reasoning_tokens,
         "llm_calls": state.usage.calls,
         "fix_rounds": state.fix_round,
         "language": state.language,
@@ -74,6 +76,11 @@ def render_report(state: RunState, stats: dict[str, Any]) -> str:
     error_note = (
         f"\n## 卡点\n\n> {stats['last_error']}\n" if stats.get("last_error") else ""
     )
+    cost_line = (
+        f"${stats['cost_usd']}"
+        if stats.get("cost_known")
+        else "未统计（模型价目未知，见 config/pricing.yaml）"
+    )
     tokens = stats["tokens"]
     token_line = (
         f"{tokens['total']}（prompt {tokens['prompt']} / completion {tokens['completion']}"
@@ -89,7 +96,7 @@ def render_report(state: RunState, stats: dict[str, Any]) -> str:
         f"- 步数：{stats['steps']}\n"
         f"- 耗时：{stats['wall_clock_s']}s\n"
         f"- tokens：{token_line}\n"
-        f"- 成本：${stats['cost_usd']}\n"
+        f"- 成本：{cost_line}\n"
         f"- LLM 调用：{stats['llm_calls']} 次\n"
         f"- 修复轮次：{stats['fix_rounds']}/{state.budget.max_fix_rounds}\n"
         f"{error_note}\n"

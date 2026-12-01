@@ -118,11 +118,15 @@ class FilePatch(Strict):
     )
 
     @model_validator(mode="after")
-    def _exactly_one(self) -> FilePatch:
-        has_content = self.content is not None
-        has_edits = bool(self.edits)
-        if has_content == has_edits:
-            raise ValueError("content 与 edits 必须且只能提供一个")
+    def _at_least_one(self) -> FilePatch:
+        """至少要给一种改法。
+
+        早期版本要求"必须且只能提供一个"，但模型经常两个都填（content 写全文、
+        edits 顺手也写一份），于是白白浪费一次重试。这里放宽为"至少一个"，
+        真正的取舍交给落盘逻辑：文件已存在时优先用 edits，新建时用 content。
+        """
+        if self.content is None and not self.edits:
+            raise ValueError("必须提供 content 或 edits 之一")
         return self
 
 

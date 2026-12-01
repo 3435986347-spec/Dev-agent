@@ -10,8 +10,8 @@ from pathlib import Path
 
 from devagent.core.context import RunContext
 from devagent.core.repomap import build_repomap
-from devagent.core.types import Failure, PlanTask, RunState
-from devagent.roles.schemas import DesignDoc, PlanDoc, SpecDoc
+from devagent.core.types import Failure, Phase, PlanTask, RunState, ToolCode, ToolResult
+from devagent.roles.schemas import DesignDoc, PatchPlan, PlanDoc, SpecDoc
 
 
 def tail(text: str, lines: int = 30, chars: int = 3000) -> str:
@@ -119,6 +119,20 @@ def build_failures(
     ]
 
 
+def language_pitfalls(ctx: RunContext) -> str:
+    """把语言配置里的"常见坑"渲染进提示词。
+
+    这些坑是踩过之后写下来的，如果只存在 YAML 里不给模型看，等于没写。
+    （实测：fastapi 的 TestClient 需要 httpx，模型漏依赖 → 测试全 ImportError，
+    修了 3 轮都没修对，因为调试器也不知道这条。）
+    """
+    language = ctx.language
+    if language is None or not language.pitfalls:
+        return ""
+    lines = "\n".join(f"- {item}" for item in language.pitfalls)
+    return f"\n## 该语言的常见坑（务必规避）\n\n{lines}\n"
+
+
 def repo_map_for(ctx: RunContext, max_chars: int = 5000) -> str:
     return build_repomap(ctx.workspace, max_chars=max_chars)
 
@@ -161,3 +175,74 @@ def workspace_has_code(workspace: Path) -> bool:
     return any(
         path.is_file() and path.suffix in code_suffixes for path in workspace.rglob("*")
     )
+
+
+async def apply_patch_plan(
+    ctx: RunContext, plan: PatchPlan, state: RunState, *, phase: Phase
+) -> tuple[bool, list[str], list[str]]:
+    """把 PatchPlan 落到磁盘。返回 (是否全部成功, 已写文件, 错误列表)。
+
+    处理三种情况：
+    1. 新文件 → fs_write；
+    2. 已有文件 + 给了 edits → fs_edit（精确补丁，优先）；
+    3. 已有文件 + 只给了 content → 整文件替换（受控覆盖）。
+
+    第 3 条是重试能收敛的关键：模型重做同一个任务时必然会重新输出完整内容，
+    如果因为"文件已存在"而拒绝，任务就永远做不完（实测会卡在 implement 反复失败）。
+    """
+    applied: list[str] = []
+    errors: list[str] = []
+    tool_ctx = ctx.tool_ctx()
+
+    for patch in plan.files:
+        result: ToolResult
+        if patch.content is not None:
+            result = await ctx.tools.call(
+                "fs_write",
+                {"path": patch.path, "content": patch.content},
+                tool_ctx,
+                phase=phase,
+                step=state.step,
+            )
+            if not result.ok and result.code is ToolCode.DENIED and "已存在" in result.summary:
+                if patch.edits:
+                    result = await ctx.tools.call(
+                        "fs_edit",
+                        {
+                            "path": patch.path,
+                            "edits": [edit.model_dump() for edit in patch.edits],
+                        },
+                        tool_ctx,
+                        phase=phase,
+                        step=state.step,
+                    )
+                else:
+                    result = await ctx.tools.call(
+                        "fs_write",
+                        {
+                            "path": patch.path,
+                            "content": patch.content,
+                            "allow_overwrite": True,
+                        },
+                        tool_ctx,
+                        phase=phase,
+                        step=state.step,
+                    )
+        else:
+            result = await ctx.tools.call(
+                "fs_edit",
+                {
+                    "path": patch.path,
+                    "edits": [edit.model_dump() for edit in patch.edits or []],
+                },
+                tool_ctx,
+                phase=phase,
+                step=state.step,
+            )
+
+        if result.ok:
+            applied.append(patch.path)
+        else:
+            errors.append(f"{patch.path}: {result.summary}")
+
+    return (not errors and bool(applied)), applied, errors

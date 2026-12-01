@@ -180,43 +180,93 @@ uv run devagent tool test_run --args '{"suite":"test","command":"python -m pytes
 
 ---
 
-## M3 · Python 端到端跑通
+## M3 · Python 端到端跑通 — ✅ 已完成（真模型 + 真沙箱）
 
-**范围**
-- 八个阶段 handler 接上真工具与真角色
-- `verify-dod` 干净环境校验
-- `evals/tasks/py-fastapi-todo.yaml` + `evals/runner.py`
-- 首次真实 LLM 调用（需密钥）
+**前置**：`DEVAGENT_LLM_API_KEY` 已注入（DeepSeek，模型 `deepseek-flash`）。
 
-**前置**：`DEVAGENT_LLM_API_KEY` / `DEVAGENT_LLM_BASE_URL` / `DEVAGENT_LLM_MODEL` 已设置。
+**实际范围**
+- 开放真实运行（`--no-dry-run`），provider 走 OpenAI 兼容 + DeepSeek
+- `core/dod.py`：**干净副本**里重跑 install/build/test/启动健康检查
+- `deliver` 阶段接入 DoD：不通过就回 FIX，不硬交付
+- `devagent verify-dod <run_id>`：独立复核入口
+- 修复 M3 过程中暴露的 12 个真实缺陷（见下）
 
-**验收命令**
+**验收命令（实测通过的原文）**
 
 ```bash
 cd "/Users/mingzhang.huang/developer/coding agent"
+set -a; source .env; set +a
 
-uv run devagent run "做一个待办事项 Web 应用：FastAPI 提供 /items 增删查改，\
-静态页面能列出/添加/勾选，数据存 sqlite，带 pytest 测试和 README" \
-  --budget-cost 2.0
+# 1) CLI 形态
+uv run devagent run "用 Python 写一个命令行计算器：add/sub/mul/div，除零报错并非零退出，
+必须有 pyproject.toml、pytest（≥4 用例）和 README（安装/运行/测试）" \
+  --provider deepseek --no-dry-run --max-steps 40 --budget-cost 1.0
 
-# 取出 run_id 后做干净环境校验
+# 2) Web 全栈形态
+uv run devagent run "做一个待办事项 Web 应用：FastAPI /items 增删查改 + 静态页面，
+带 pytest（≥5 用例）和 README" \
+  --provider deepseek --no-dry-run --max-steps 60 --budget-cost 1.5
+
+# 3) 独立复核（不信自述）
+cd runs/<run_id>/workspace && uv run --no-sync pytest -q && git log --oneline
+uv run --no-sync calc mul 6 7
+cd -
 uv run devagent verify-dod <run_id>
-
-# 独立复核（不信 agent 的自述）
-cd runs/<run_id>/workspace
-uv run pytest -q
-uv run python -c "import app.main" && echo IMPORT_OK
-git log --oneline | head -10
 ```
 
-**通过标准**
-- `devagent run` 退出码 0，`state.phase == done`
-- `verify-dod` 的 `dod.json` 五项（install/build/test/run/readme）全 true
-- 独立 `pytest -q` 全绿（≥5 个测试）
-- `report.md` 含步数、耗时、token、成本
-- 评测 `py-fastapi-todo` 加权得分 ≥ 0.8
+**实测结果（2026-12-01，证据见 `docs/evidence/M3/`）**
 
-**这是整个项目的第一个"真交付"**：从一句需求到一个能 `pytest` 绿的仓库。若此关不过，M4 无意义。
+| 任务 | 状态 | 步数 | LLM 调用 | tokens | 修复轮次 | DoD |
+|---|---|---|---|---|---|---|
+| CLI 计算器 | **done** | 18 | 16 | 94,375 | 2/3 | install/build/test/readme 通过 |
+| Web 待办应用 | **done** | 17 | 13 | 88,249 | 2/3 | install/build/test/readme 通过 |
+
+独立复核（不采信 agent 自述）：
+
+- CLI 项目：`22 passed`；`calc mul 6 7` → `42`；`calc div 3 0` → `error: division by zero`，退出码 2；
+  `git log` 有 **6 次提交**，信息形如 `feat(T1): 建包骨架与 core 运算纯函数`。
+- Web 项目：`21 passed`；起服务后 `GET /` 200、`POST /items` 返回 `{"id":1,...,"done":false}`、
+  `GET /items` 返回列表、`PATCH /items/1 {"done":true}` 生效。
+- `verify-dod` 两个 run 均**全绿**（`run` 项对 CLI/无 dev_server 项目显示"跳过"，不算失败）。
+
+**通过标准**
+- `devagent run` 退出码 0，`state.phase == done` ✅（两个任务都达成）
+- DoD 干净副本 install/build/test/readme 全绿 ✅
+- 独立 pytest 全绿 ✅（22 / 21 个用例）
+- `report.md` 含步数/耗时/token ✅
+- git 每任务一次提交 ✅
+
+**M3 过程中发现并修掉的 12 个真实缺陷**（全部补了回归测试）
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | DeepSeek 400：`minLength` 类型非法 | schema 内联的深度保护把**标量**也替换成 `{"type":"object"}` | 深度保护只作用于结构节点；补 schema 完整性测试 |
+| 2 | debugger 报"缺少字段/多余字段" | 模型调了 `shell_exec`，我把它的参数当 `RootCause` 校验 | 只接受 `emit_result`，其余返回可执行的纠错提示 |
+| 3 | 状态机 `非法转移 fix -> fix` | 结构化输出失败后仍去查 `is_complete`，拿到 True 就原地转移 | 异常路径直接走失败计数，不再查完成度 |
+| 4 | coder 反复"输出被截断" | 推理模型把 8000 预算里的 7000 花在 `reasoning_tokens` | 截断专用重试通道（不消耗纠错次数）+ 输出预算提到 20000 |
+| 5 | 模型调用不存在的工具 | 提示词让它"用 fs_read 定位代码"，但该层只暴露 `emit_result` | 请求里追加硬约束，明确"唯一可用函数是 emit_result" |
+| 6 | 3 轮修复全耗在 lint 上 | lint 被当成交付门槛 | lint 降级为 advisory（DoD 定义里本来就没有 lint） |
+| 7 | implement 反复失败，任务永远做不完 | `fs_write` 只允许新建，重试时文件已存在 → 全部 DENIED | 合并补丁落盘逻辑，已有文件走受控覆盖 |
+| 8 | `DoD 未通过: []`（空失败列表） | `run=None`（无 dev_server）被当成失败 | `None` 语义改为"不适用"，只有 `False` 才算失败 |
+| 9 | **DoD 假阳性**：项目没装依赖也"测试通过" | 沙箱继承了 agent 自己的 `.venv/bin`，借用了仓库的 pytest | PATH 剔除 agent 虚拟环境；install 改 `uv sync --all-extras` |
+| 10 | git 无任何提交 | 隔离 HOME 没有 `~/.gitconfig`；且 `commit -am` 对未跟踪文件无效 | 工具注入提交身份；commit 前自动 `git add -A` |
+| 11 | FastAPI 测试全 `ImportError`，修 3 轮不愈 | `TestClient` 需要 `httpx`，而语言配置里的这条坑**从未注入模型** | 把 `languages/*.yaml` 的 `pitfalls` 注入 coder/debugger 输入 |
+| 12 | 失败信息只有 `ImportE...` | pytest 的 `FAILED` 行本身被截断 | 额外抓取 `E ` 开头的错误行作为上下文 |
+
+**偏差记录（设计 → 实现）**
+1. **`py-fastapi-todo` 评测任务改为手工验收**：`evals/` 框架是 M6 交付物，M3 先用同等的真实任务（Web 待办）
+   跑通并手工复核 HTTP 行为。评测框架落地后再把这条任务固化进 `evals/tasks/`。
+2. **`run` 项对 CLI 项目恒为"跳过"**：`python.yaml` 没有 `dev_server`，健康检查无从谈起。
+   报告里如实显示"跳过"，不写成通过。
+3. **成本未统计**：`deepseek-flash` 不在 `config/pricing.yaml` 里，报告显示"未统计（模型价目未知）"
+   而不是 `$0.00`——不伪造数字。
+4. **语言配置从 M4 提前到 M2/M3**：`test_run` 的命令来源必须在 M2 就有出处。
+
+**已知缺口（留给 M4/M6）**
+- 评测框架 `evals/` 与 5 个固化任务未落地（M6）。
+- `deepseek-flash` 是推理模型，单次调用 5–15s，端到端一次约 6–10 分钟；并发与缓存优化留给 M6。
+- `run`（dev_server 健康检查）已实现但当前语言配置未启用，M4 接 Web 语言时打开。
+- Docker 后端仍未实跑（R1）。
 
 ---
 

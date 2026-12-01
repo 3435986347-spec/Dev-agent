@@ -92,6 +92,19 @@ async def test_git_init_and_status(env) -> None:
     assert "a.txt" in status.stdout
 
 
+async def test_git_commit_creates_history_with_new_files(env) -> None:
+    """回归：`commit -am` 对未跟踪文件无效，必须能提交新建文件。"""
+    registry, ctx, workspace = env
+    assert (await registry.call("git", {"sub": "init"}, ctx)).ok
+    (workspace / "new_file.txt").write_text("hello", encoding="utf-8")
+    committed = await registry.call(
+        "git", {"sub": "commit", "message": "feat: add new file"}, ctx
+    )
+    assert committed.ok, committed.summary
+    log = await registry.call("git", {"sub": "log", "args": ["--oneline"]}, ctx)
+    assert "feat: add new file" in log.stdout
+
+
 async def test_git_commit_requires_message(env) -> None:
     registry, ctx, _ = env
     result = await registry.call("git", {"sub": "commit"}, ctx)
@@ -107,17 +120,15 @@ async def test_git_hard_reset_is_refused(env) -> None:
 
 
 async def test_test_run_parses_pytest_failures(env) -> None:
-    registry, ctx, workspace = env
-    (workspace / "calc.py").write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
-    tests = workspace / "tests"
-    tests.mkdir()
-    (tests / "test_calc.py").write_text(
-        "from calc import add\n\n\ndef test_ok():\n    assert add(1, 2) == 3\n\n\n"
-        "def test_bad():\n    assert add(1, 2) == 4\n",
-        encoding="utf-8",
+    """只测解析逻辑：用一段自包含脚本模拟 pytest 的输出，不依赖环境里有没有 pytest。"""
+    registry, ctx, _ = env
+    fake = (
+        "import sys; "
+        "print(\"FAILED tests/test_calc.py::test_bad - assert 3 == 4\"); "
+        "sys.exit(1)"
     )
     result = await registry.call(
-        "test_run", {"suite": "test", "command": "python -m pytest -q"}, ctx
+        "test_run", {"suite": "test", "command": f"python3 -c '{fake}'"}, ctx
     )
     assert not result.ok
     failures = result.data["failures"]
@@ -126,14 +137,9 @@ async def test_test_run_parses_pytest_failures(env) -> None:
 
 
 async def test_test_run_passes_on_green_suite(env) -> None:
-    registry, ctx, workspace = env
-    (workspace / "ok.py").write_text("VALUE = 1\n", encoding="utf-8")
-    (workspace / "test_ok.py").write_text(
-        "from ok import VALUE\n\n\ndef test_value():\n    assert VALUE == 1\n",
-        encoding="utf-8",
-    )
+    registry, ctx, _ = env
     result = await registry.call(
-        "test_run", {"suite": "test", "command": "python -m pytest -q"}, ctx
+        "test_run", {"suite": "test", "command": "python3 -c 'print(\"2 passed\")'"}, ctx
     )
     assert result.ok, result.summary
     assert result.data["failures"] == []

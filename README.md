@@ -4,10 +4,10 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M2 已完成（工具层与沙箱）**
-> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、受限子进程沙箱、策略引擎均已落地。
-> **216 个测试通过**（含 35 个真实执行的集成测试）、覆盖率 78%。
-> 真实模型联调与端到端交付在 M3。
+> **当前状态：M3 已完成（Python 端到端，真模型 + 真沙箱）**
+> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验均已落地。
+> **227 个测试通过**（含 38 个真实执行的集成测试）。
+> 已用 DeepSeek 真实跑通两个任务：CLI 计算器（22 个测试、6 次 git 提交）与 FastAPI 待办 Web 应用（21 个测试、HTTP CRUD 实测可用）。
 
 ## 现在能看什么
 
@@ -24,31 +24,35 @@
 2. **语言即数据**：每种语言一份 YAML 描述初始化/安装/构建/运行/测试/lint/格式化，核心代码里没有 `if language == ...`。
 3. **事实来自工作区**：模型自述不算通过，只有测试退出码、HTTP 响应、DoD 干净环境校验算数。
 
-## 现在就能跑（M2）
+## 现在就能跑（M3）
 
 ```bash
 uv sync
 
-# 1) 沙箱：探测后端 + 真执行
-uv run devagent sandbox doctor
-uv run devagent sandbox exec "python3 -c 'print(1+1)'"
+# 真实跑一个项目（需要 DeepSeek 密钥，见下）
+export DEVAGENT_LLM_API_KEY=sk-...
+uv run devagent run "做一个待办事项 Web 应用：FastAPI /items 增删查改 + 静态页面，带 pytest 和 README" \
+  --provider deepseek --no-dry-run --max-steps 60
 
-# 2) 工具层：真实执行、策略拦截、超时
-uv run devagent tool test_run --args '{"suite":"test","command":"python -m pytest -q"}' --workspace <项目>
-uv run devagent tool shell_exec --args '{"cmd":"rm -rf /tmp/x"}'     # → POLICY_BLOCKED
-uv run devagent sandbox exec --timeout-s 2 "sleep 30"               # → 2s 内被杀，无残留
-
-# 3) 全流程（dry-run：真实文件工具 + 模拟 shell/测试/git）
-uv run devagent run "做一个 Python 命令行计算器，支持加减乘除，带 pytest 测试" --dry-run
+# 独立复核（不信 agent 自述）
 uv run devagent status <run_id>
-uv run devagent replay <run_id> --tail 20
-uv run devagent resume <run_id> --dry-run
+uv run devagent verify-dod <run_id>     # 干净副本里重跑 install/build/test/启动
+cd runs/<run_id>/workspace && uv run --no-sync pytest -q && git log --oneline
 
-# 4) 质量门
+# 不烧钱的干跑（真实文件工具 + 模拟 shell/测试/git）
+uv run devagent run "做一个 Python CLI 计算器" --dry-run
+
+# 沙箱与工具手工验证
+uv run devagent sandbox doctor
+uv run devagent sandbox exec --timeout-s 2 "sleep 30"          # → 2s 内被杀，无残留
+uv run devagent tool shell_exec --args '{"cmd":"rm -rf /tmp/x"}'  # → POLICY_BLOCKED
+
+# 质量门
 uv run ruff check src tests && uv run mypy src/devagent
-uv run pytest tests -q --cov            # 全量
-uv run pytest tests/integration -q -rs  # 只跑真实执行（-rs 显示 skip 原因）
+uv run pytest tests -q --cov
 ```
+
+密钥只经环境变量注入，**不要写进代码**。项目里已提供 `.env.example`，本地可放在 `.env`（已 gitignore）。
 
 产物结构：`runs/<run_id>/{state.json, events.jsonl, artifacts/, workspace/}`。
 dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显示"未验证"而不是"通过"。

@@ -108,6 +108,10 @@ class FsWriteArgs(BaseModel):
     expected_sha256: str | None = Field(
         default=None, description="若提供，则要求目标文件当前内容的 sha256 与此一致"
     )
+    allow_overwrite: bool = Field(
+        default=False,
+        description="整文件替换已存在的文件。默认关闭；一般修改请用 fs_edit",
+    )
 
 
 class FsWrite(BaseTool):
@@ -122,7 +126,7 @@ class FsWrite(BaseTool):
             path = resolve_path(ctx.workspace, args.path)
         except PathEscapeError as exc:
             return self.fail(ToolCode.DENIED, str(exc))
-        if path.exists():
+        if path.exists() and not args.allow_overwrite:
             return self.fail(
                 ToolCode.DENIED,
                 f"文件已存在: {args.path}；修改已有文件请用 fs_edit 做精确补丁",

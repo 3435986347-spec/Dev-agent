@@ -9,7 +9,13 @@
 from __future__ import annotations
 
 from devagent.core.context import RunContext
-from devagent.core.phases.common import file_excerpts, repo_map_for, state_brief
+from devagent.core.phases.common import (
+    apply_patch_plan,
+    file_excerpts,
+    language_pitfalls,
+    repo_map_for,
+    state_brief,
+)
 from devagent.core.types import (
     EventKind,
     GuardResult,
@@ -43,6 +49,7 @@ class ImplementPhase:
 
         task = pending[0]
         step = self.ctx.begin_step(state)
+        await self._ensure_git(state, step)
         task.status = "in_progress"
         brief = (
             f"## 当前任务\n\n"
@@ -52,6 +59,7 @@ class ImplementPhase:
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
             f"## 相关文件现状\n\n{file_excerpts(self.ctx, task.files)}\n\n"
+            f"{language_pitfalls(self.ctx)}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
             "只做这一个任务，不要顺手改别的文件。"
         )
@@ -63,9 +71,12 @@ class ImplementPhase:
             task=f"实现任务 {task.id}：{task.title}",
             phase=self.phase,
             step=step,
+            max_tokens=20000,
         )
 
-        ok, applied, errors = await self._apply(plan, state, step)
+        ok, applied, errors = await apply_patch_plan(
+            self.ctx, plan, state, phase=self.phase
+        )
         if not ok:
             task.status = "pending"
             state.last_error = errors[0] if errors else "补丁应用失败"
@@ -108,45 +119,17 @@ class ImplementPhase:
             )
         return GuardResult(ok=True)
 
-    # ------------------------------------------------------------------ #
-    async def _apply(
-        self, plan: PatchPlan, state: RunState, step: int
-    ) -> tuple[bool, list[str], list[str]]:
-        applied: list[str] = []
-        errors: list[str] = []
-        tool_ctx = self.ctx.tool_ctx()
-
-        for patch in plan.files:
-            if patch.content is not None:
-                result = await self.ctx.tools.call(
-                    "fs_write",
-                    {"path": patch.path, "content": patch.content},
-                    tool_ctx,
-                    phase=self.phase,
-                    step=step,
-                )
-                if not result.ok and result.code.value == "DENIED" and "已存在" in result.summary:
-                    # 模型想"整文件重写"已存在的文件：拒绝并让它改用 fs_edit
-                    errors.append(f"{patch.path}: 文件已存在，必须用 edits 做精确补丁")
-                    continue
-            else:
-                result = await self.ctx.tools.call(
-                    "fs_edit",
-                    {
-                        "path": patch.path,
-                        "edits": [edit.model_dump() for edit in patch.edits or []],
-                    },
-                    tool_ctx,
-                    phase=self.phase,
-                    step=step,
-                )
-
-            if result.ok:
-                applied.append(patch.path)
-            else:
-                errors.append(f"{patch.path}: {result.summary}")
-
-        return (not errors and bool(applied)), applied, errors
+    async def _ensure_git(self, state: RunState, step: int) -> None:
+        """第一次实现前初始化仓库：没有 git，后面的"小步提交"和回滚都无从谈起。"""
+        if (self.ctx.workspace / ".git").exists():
+            return
+        result = await self.ctx.tools.call(
+            "git", {"sub": "init"}, self.ctx.tool_ctx(), phase=self.phase, step=step
+        )
+        if not result.ok:
+            self.ctx.emit(
+                EventKind.ERROR, state, {"where": "git_init", "error": result.summary}
+            )
 
     async def _commit(self, state: RunState, task: PlanTask, step: int) -> None:
         result = await self.ctx.tools.call(

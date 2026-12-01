@@ -20,7 +20,11 @@ from devagent.core.types import (
     ToolResult,
 )
 
-SUITES: tuple[str, ...] = ("build", "test", "lint")
+# 交付门槛只看 build 与 test：DoD 的定义是"能装、能建、能跑、测试过"。
+# lint 是质量问题，不是可用性问题——把它当门槛会让修复循环在风格问题上空转
+# （实测：3 轮修复全耗在 ruff 的 4 个 E501 上，而项目本身已经能跑）。
+SUITES: tuple[str, ...] = ("build", "test")
+ADVISORY_SUITES: tuple[str, ...] = ("lint",)
 
 
 class VerifyPhase:
@@ -69,9 +73,22 @@ class VerifyPhase:
             if suite == "build":
                 break  # 构建不过，跑测试没有意义
 
+        advisory: dict[str, object] = {}
+        for suite in ADVISORY_SUITES:
+            result = await self.ctx.tools.call(
+                "test_run", {"suite": suite}, tool_ctx, phase=self.phase, step=step
+            )
+            advisory[suite] = {
+                "ok": result.ok,
+                "exit_code": result.exit_code,
+                "summary": result.summary,
+            }
+            simulated = simulated or result.simulated
+
         payload = {
             "commands": commands,
             "failures": [f.model_dump() for f in failures],
+            "advisory": advisory,
             "simulated": simulated,
         }
         self.ctx.write_artifact("verify.json", json.dumps(payload, ensure_ascii=False, indent=2))

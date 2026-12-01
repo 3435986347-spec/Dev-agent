@@ -10,7 +10,13 @@ from __future__ import annotations
 
 from devagent.core.budget import ErrorSigner, StrategyEscalator
 from devagent.core.context import RunContext
-from devagent.core.phases.common import file_excerpts, repo_map_for, state_brief
+from devagent.core.phases.common import (
+    apply_patch_plan,
+    file_excerpts,
+    language_pitfalls,
+    repo_map_for,
+    state_brief,
+)
 from devagent.core.phases.verify import load_failures
 from devagent.core.types import (
     EventKind,
@@ -83,6 +89,7 @@ class FixPhase:
             task=f"定位失败根因：{primary.name}",
             phase=self.phase,
             step=step,
+            max_tokens=16000,
         )
         self.ctx.emit(
             EventKind.DECISION,
@@ -103,6 +110,7 @@ class FixPhase:
             "## 修复步骤\n\n" + "\n".join(f"- {item}" for item in root_cause.fix_plan) + "\n\n"
             f"## 失败输出\n\n```\n{primary.output_tail}\n```\n\n"
             f"## 相关文件现状\n\n{file_excerpts(self.ctx, targets or [])}\n\n"
+            f"{language_pitfalls(self.ctx)}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
             "只修这一个问题。不要改测试文件。"
         )
@@ -113,9 +121,16 @@ class FixPhase:
             task=f"修复：{root_cause.hypothesis[:40]}",
             phase=self.phase,
             step=step,
+            max_tokens=16000,
         )
 
-        applied = await self._apply(patch, state, step)
+        _ok, applied, errors = await apply_patch_plan(
+            self.ctx, patch, state, phase=self.phase
+        )
+        for error in errors:
+            self.ctx.emit(
+                EventKind.ERROR, state, {"where": "fix_apply", "error": error}
+            )
         self.ctx.emit(
             EventKind.STRATEGY_SWITCH,
             state,
@@ -141,56 +156,6 @@ class FixPhase:
         if state.fix_round == 0:
             return GuardResult(ok=False, reason="尚未执行任何修复")
         return GuardResult(ok=True)
-
-    async def _apply(self, patch: PatchPlan, state: RunState, step: int) -> list[str]:
-        applied: list[str] = []
-        tool_ctx = self.ctx.tool_ctx()
-        for item in patch.files:
-            if item.content is not None:
-                result = await self.ctx.tools.call(
-                    "fs_write",
-                    {"path": item.path, "content": item.content},
-                    tool_ctx,
-                    phase=self.phase,
-                    step=step,
-                )
-                if not result.ok and "已存在" in result.summary:
-                    result = await self.ctx.tools.call(
-                        "fs_edit",
-                        {
-                            "path": item.path,
-                            "edits": [
-                                {
-                                    "old": _read_current(self.ctx, item.path),
-                                    "new": item.content,
-                                }
-                            ],
-                        },
-                        tool_ctx,
-                        phase=self.phase,
-                        step=step,
-                    )
-            else:
-                result = await self.ctx.tools.call(
-                    "fs_edit",
-                    {
-                        "path": item.path,
-                        "edits": [edit.model_dump() for edit in item.edits or []],
-                    },
-                    tool_ctx,
-                    phase=self.phase,
-                    step=step,
-                )
-            if result.ok:
-                applied.append(item.path)
-            else:
-                self.ctx.emit(
-                    EventKind.ERROR,
-                    state,
-                    {"where": "fix_apply", "path": item.path, "error": result.summary},
-                )
-        return applied
-
 
 def _read_current(ctx: RunContext, relative: str) -> str:
     """读取文件当前内容，用于"整文件替换"式的修复补丁。"""

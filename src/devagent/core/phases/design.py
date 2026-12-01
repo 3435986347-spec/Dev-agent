@@ -36,6 +36,7 @@ class DesignPhase:
             task="技术设计与测试计划",
             phase=self.phase,
             step=step,
+            max_tokens=20000,
         )
 
         self.ctx.write_artifact("design.json", design.model_dump_json(indent=2))

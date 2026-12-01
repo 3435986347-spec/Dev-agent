@@ -31,6 +31,13 @@ TModel = TypeVar("TModel", bound=BaseModel)
 
 EMIT_TOOL = "emit_result"
 _SCHEMA_HINT_LIMIT = 4000
+_MAX_LENGTH_BUMPS = 2
+_MAX_TOKENS_CEILING = 32_000
+
+
+def _looks_truncated(candidate: dict[str, Any] | None) -> bool:
+    """工具参数 JSON 被截断时，解析器会留下 __raw_arguments__ 标记。"""
+    return candidate is not None and "__raw_arguments__" in candidate
 
 
 class Strategy(StrEnum):
@@ -75,6 +82,23 @@ def extract_json_object(text: str) -> dict[str, Any] | None:
                     return parsed if isinstance(parsed, dict) else None
         start = text.find("{", start + 1)
     return None
+
+
+_TOOL_CONSTRAINT = (
+    "\n\n【输出约束】本阶段唯一可用的函数是 `emit_result`，"
+    "必须通过它提交结构化结果。不要调用 fs_read / shell_exec 等任何其它函数，"
+    "也不要读取文件或执行命令——所需信息已经在下面的输入里。"
+)
+
+
+def _with_tool_constraint(messages: list[Message]) -> list[Message]:
+    if messages and messages[0].role == "system":
+        first = messages[0]
+        return [
+            Message(role="system", content=(first.content or "") + _TOOL_CONSTRAINT),
+            *messages[1:],
+        ]
+    return [Message(role="system", content=_TOOL_CONSTRAINT.strip()), *messages]
 
 
 def format_validation_error(exc: ValidationError, limit: int = 6) -> str:
@@ -164,7 +188,7 @@ class LLMClient:
         task: str,
         attempts: int = 3,
         temperature: float = 0.2,
-        max_tokens: int = 4096,
+        max_tokens: int = 12000,
         phase: Phase = Phase.CLARIFY,
         step: int = 0,
     ) -> TModel:
@@ -172,11 +196,17 @@ class LLMClient:
         convo = list(messages)
         feedback = ""
         last_error = ""
+        budget = max_tokens
+        length_bumps = 0
+        attempt = 0
 
-        for attempt in range(attempts):
+        # 推理模型（deepseek-flash 等）会把大部分 completion 预算花在 reasoning 上，
+        # 结果是 JSON 被从中间截断。这不是"模型不听话"，是预算不够，所以要
+        # 单独给"截断"一条重试通道，并且不消耗正常的纠错次数。
+        while attempt < attempts:
             strategy = _ORDER[min(attempt, len(_ORDER) - 1)]
             request = self._build_request(
-                convo, schema, schema_json, strategy, temperature, max_tokens, role, task
+                convo, schema, schema_json, strategy, temperature, budget, role, task
             )
             try:
                 response = await self.complete(request, role=role, phase=phase, step=step)
@@ -184,11 +214,35 @@ class LLMClient:
                 # 某些端点不支持 tools / response_format：降级而不是失败
                 last_error = f"{strategy}: {exc}"
                 self._degraded(phase, step, role, strategy, attempt, last_error)
+                attempt += 1
                 continue
 
-            candidate = self._extract(response)
+            truncated = response.finish_reason == "length"
+            candidate, extract_hint = self._extract(response)
+            if truncated or _looks_truncated(candidate):
+                if length_bumps < _MAX_LENGTH_BUMPS:
+                    length_bumps += 1
+                    budget = min(budget * 2, _MAX_TOKENS_CEILING)
+                    last_error = f"{strategy}: 输出被截断（finish_reason=length）"
+                    self._degraded(phase, step, role, strategy, attempt, last_error)
+                    convo = [
+                        *convo,
+                        Message(role="assistant", content=(response.text or "")[:800]),
+                        Message(
+                            role="user",
+                            content=(
+                                "上一次输出因长度上限被截断，JSON 不完整。"
+                                "请精简内容（少写解释、只保留必要字段）后重新完整输出。"
+                            ),
+                        ),
+                    ]
+                    continue
+                last_error = f"{strategy}: 输出反复被截断"
+                attempt += 1
+                continue
+
             if candidate is None:
-                last_error = f"{strategy}: 响应里没有可解析的 JSON"
+                last_error = f"{strategy}: {extract_hint or '响应里没有可解析的 JSON'}"
                 feedback = last_error
             else:
                 try:
@@ -209,6 +263,7 @@ class LLMClient:
                     ),
                 ),
             ]
+            attempt += 1
 
         raise StructuredOutputError(f"{role} 的结构化输出失败: {last_error}")
 
@@ -233,11 +288,17 @@ class LLMClient:
             tools = [
                 ToolSchema(
                     name=EMIT_TOOL,
-                    description=f"提交「{task}」的结构化结果",
+                    description=(
+                        f"提交「{task}」的结构化结果。这是本阶段唯一可用的函数，"
+                        "不要调用文件读写或命令执行类函数。"
+                    ),
                     parameters=schema_json,
                 )
             ]
             tool_choice = "required"
+            # 角色提示词里会写"用 fs_read 定位代码"，但这一层只暴露了 emit_result。
+            # 不加这条硬约束，模型会调用根本不存在的工具（实测会调 shell_exec/fs_read）。
+            messages = _with_tool_constraint(messages)
         else:
             if strategy is Strategy.JSON:
                 response_schema = schema_json
@@ -267,13 +328,25 @@ class LLMClient:
         )
 
     @staticmethod
-    def _extract(response: LLMResponse) -> dict[str, Any] | None:
+    def _extract(response: LLMResponse) -> tuple[dict[str, Any] | None, str]:
+        """返回 (候选对象, 失败提示)。
+
+        模型调了别的函数时，绝不能把它的参数当结果——否则会拿
+        shell_exec 的 {command, timeout_s} 去校验 RootCause，报出一堆
+        "缺少字段/多余字段"的误导性错误。
+        """
         if response.tool_calls:
             for call in response.tool_calls:
                 if call.name in (EMIT_TOOL, ""):
-                    return call.arguments
-            return response.tool_calls[0].arguments
-        return extract_json_object(response.text)
+                    return call.arguments, ""
+            names = [call.name for call in response.tool_calls]
+            log.warning("unexpected_tool_call", expected=EMIT_TOOL, got=names)
+            return None, (
+                f"你调用了不可用的函数 {names}。本阶段只能调用 {EMIT_TOOL}，"
+                "请把结果作为它的参数提交，不要调用其它函数"
+            )
+        return extract_json_object(response.text), ""
+
 
     def _degraded(
         self,

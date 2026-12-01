@@ -84,9 +84,21 @@ PyPI      : 可达（HTTP 200，约 8s）
 - 路径含空格（仓库根就叫 `coding agent`）下，exec / fs / git 三个专项用例通过。
 - 策略：`rm -rf` / `sudo` / 路径逃逸 / URL 装依赖 均被拦，且返回具体规则 id。
 
+## M3 已完成的实测事实（2026-12-01）
+
+- 模型：`deepseek-flash`（该端点的 `/models` 只列出 `deepseek-flash` 与 `deepseek-v4-pro`，
+  原先默认的 `deepseek-chat` 不存在——这是查了才知道的，不能靠记忆）。
+- `deepseek-flash` 是**推理模型**：响应含 `reasoning_content`，`usage.completion_tokens_details.reasoning_tokens`
+  单次可达 7000+。这直接导致"输出被截断"，必须有截断专用重试通道。
+- 端到端实测：CLI 计算器 18 步 / 16 次调用 / 94k tokens / done；
+  FastAPI 待办 17 步 / 13 次调用 / 88k tokens / done。单次运行 6–10 分钟。
+- 独立复核：22 与 21 个测试通过；HTTP CRUD 实测可用；git 6 次提交。
+- 成本：`deepseek-flash` 不在价目表里 → 报告显示"未统计"，不显示 `$0.00`。
+
 ## 变更记录
 
 | 日期 | 变更 |
 |---|---|
+| 2026-12-01 | M3：模型确认为 deepseek-flash（推理模型）；成本价目未知，报告标注"未统计" |
 | 2026-12-01 | M2：确认 local 后端可实跑、docker 未验证；`ask` 规则在非交互模式按拒绝处理 |
 | 2026-12-01 | 初版 16 条假设；用户确认模型/沙箱/M4 语言三项决定，A1/A2/A3/A6/A13 置为 `confirmed`；A3 由 3.13 修正为 3.12.14（实测结果） |

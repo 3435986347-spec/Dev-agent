@@ -226,10 +226,18 @@ class OpenAICompatProvider:
 
         raw_usage = data.get("usage") or {}
         details = raw_usage.get("prompt_tokens_details") or {}
+        completion_details = raw_usage.get("completion_tokens_details") or {}
+        # DeepSeek 用 prompt_cache_hit_tokens，OpenAI 用 prompt_tokens_details.cached_tokens
+        cached = int(
+            details.get("cached_tokens")
+            or raw_usage.get("prompt_cache_hit_tokens")
+            or 0
+        )
         usage = Usage(
             prompt_tokens=int(raw_usage.get("prompt_tokens") or 0),
             completion_tokens=int(raw_usage.get("completion_tokens") or 0),
-            cached_tokens=int(details.get("cached_tokens") or 0),
+            cached_tokens=cached,
+            reasoning_tokens=int(completion_details.get("reasoning_tokens") or 0),
             calls=1,
         )
         return LLMResponse(
@@ -248,9 +256,19 @@ class OpenAICompatProvider:
 
         cost, known = self._pricing.cost(response.model, response.usage)
         response.usage.cost_usd = cost
+        response.usage.cost_known = known
         if not known and not self._unknown_price_warned:
             self._unknown_price_warned = True
             log.warning("model_price_unknown", model=response.model)
+
+        if response.finish_reason == "length":
+            # 推理模型很容易把 token 花在思考上，导致输出被截断而"看起来成功了"
+            log.warning(
+                "response_truncated",
+                model=response.model,
+                completion_tokens=response.usage.completion_tokens,
+                reasoning_tokens=response.usage.reasoning_tokens,
+            )
 
         self._record(req, response, (time.perf_counter() - started) * 1000)
         return response

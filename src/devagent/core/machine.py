@@ -89,15 +89,18 @@ class StateMachine:
                 break
 
             self.ctx.emit(EventKind.PHASE_ENTERED, state, {"phase": current.value})
+            outcome: PhaseOutcome | None = None
+            failure_reason = ""
             try:
                 outcome = await handler.run(state)
             except BudgetExceededError as exc:
                 self._finish(state, Phase.FAILED, str(exc))
                 break
             except StructuredOutputError as exc:
-                outcome = PhaseOutcome(
-                    next_phase=current, summary=f"结构化输出失败: {exc}", progress=False
-                )
+                # 结构化输出失败 = 本阶段没有推进。这里绝不能再去查 is_complete，
+                # 否则可能拿到 True 并试图 transition(current -> current)（非法转移）。
+                outcome = None
+                failure_reason = f"结构化输出失败: {exc}"
             except ProviderError as exc:
                 self._finish(state, Phase.FAILED, f"模型调用失败: {exc}")
                 break
@@ -105,6 +108,11 @@ class StateMachine:
                 log.exception("phase_crashed", phase=current.value)
                 self._finish(state, Phase.FAILED, f"{type(exc).__name__}: {exc}")
                 break
+
+            if outcome is None:
+                if self._record_failure(state, current, failure_reason):
+                    break
+                continue
 
             complete = await handler.is_complete(state)
             if complete.ok:
@@ -140,36 +148,48 @@ class StateMachine:
                 self.ctx.store.save(state)
                 continue
 
-            state.failure_streak += 1
-            retries = state.phase_retries.get(current.value, 0) + 1
-            state.phase_retries[current.value] = retries
-            state.last_error = complete.reason or outcome.summary
-            self.ctx.emit(
-                EventKind.ERROR,
-                state,
-                {
-                    "where": f"phase:{current.value}",
-                    "reason": complete.reason,
-                    "hint": complete.hint,
-                    "failure_streak": state.failure_streak,
-                    "retries": retries,
-                },
-            )
-            if (
-                state.failure_streak >= state.budget.max_consecutive_failures
-                or retries > self.max_phase_retries
+            if self._record_failure(
+                state, current, complete.reason or outcome.summary, complete.hint
             ):
-                self._finish(
-                    state,
-                    Phase.BLOCKED,
-                    f"{current.value} 阶段连续失败 {state.failure_streak} 次：{complete.reason}",
-                )
                 break
-            self.ctx.store.save(state)
+            continue
 
         if state.finished_at is None:
             self._finish(state, state.phase, state.last_error or "结束")
         return state
+
+    # ------------------------------------------------------------------ #
+    def _record_failure(
+        self, state: RunState, current: Phase, reason: str, hint: str = ""
+    ) -> bool:
+        """记一次失败。返回 True 表示已达阈值、状态机应当停止。"""
+        state.failure_streak += 1
+        retries = state.phase_retries.get(current.value, 0) + 1
+        state.phase_retries[current.value] = retries
+        state.last_error = reason
+        self.ctx.emit(
+            EventKind.ERROR,
+            state,
+            {
+                "where": f"phase:{current.value}",
+                "reason": reason,
+                "hint": hint,
+                "failure_streak": state.failure_streak,
+                "retries": retries,
+            },
+        )
+        if (
+            state.failure_streak >= state.budget.max_consecutive_failures
+            or retries > self.max_phase_retries
+        ):
+            self._finish(
+                state,
+                Phase.BLOCKED,
+                f"{current.value} 阶段连续失败 {state.failure_streak} 次：{reason}",
+            )
+            return True
+        self.ctx.store.save(state)
+        return False
 
     # ------------------------------------------------------------------ #
     def _transition(self, state: RunState, target: Phase, reason: str) -> None:

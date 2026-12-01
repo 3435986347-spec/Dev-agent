@@ -148,13 +148,6 @@ def run(
 ) -> None:
     """启动一次新的开发任务。"""
     configure_logging(log_level)
-    if not dry_run:
-        console.print(
-            "[red]真实执行需要沙箱，M2 尚未完成。[/red]\n"
-            "现在可用：`--dry-run`（模拟工具），"
-            "或 `--provider deepseek --dry-run`（真模型 + 模拟工具）。"
-        )
-        raise typer.Exit(code=1)
 
     budget = Budget(max_steps=max_steps, max_cost_usd=budget_cost, max_tokens=max_tokens)
     try:
@@ -403,6 +396,39 @@ def tool_command(
     result = asyncio.run(_run())
     console.print_json(result.model_dump_json())  # type: ignore[attr-defined]
     raise typer.Exit(code=0 if result.ok else 3)  # type: ignore[attr-defined]
+
+
+@app.command("verify-dod")
+def verify_dod_command(
+    run_id: str = typer.Argument(..., help="要校验的 run id"),
+    runs_dir: Path = typer.Option(Path("runs")),
+) -> None:
+    """在干净副本里重跑安装/构建/测试/启动（独立于 agent 自述）。"""
+    from devagent.core.dod import summarize, verify_dod
+    from devagent.lang.registry import LanguageRegistry
+
+    store = StateStore(runs_dir, run_id)
+    try:
+        store.load()
+    except DevAgentError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    language = LanguageRegistry.load().detect(store.workspace)
+    events = EventStore(store.run_dir, run_id)
+    result = asyncio.run(verify_dod(store, language=language, events=events))
+
+    table = Table("检查项", "结果", "命令 / 说明")
+    for key, value in result["checks"].items():
+        detail = result["details"].get(key, {})
+        note = detail.get("command") or detail.get("reason") or detail.get("path") or ""
+        mark = "通过" if value is True else "未通过" if value is False else "跳过"
+        table.add_row(key, mark, str(note)[:70])
+    console.print(table)
+    verdict = "\n[green]DoD 全绿[/green]" if result["verified"] else "\n[red]DoD 未通过[/red]"
+    console.print(verdict)
+    console.print(f"详情：runs/{run_id}/artifacts/dod.json  |  {summarize(result)}")
+    raise typer.Exit(code=0 if result["verified"] else 3)
 
 
 def main() -> None:

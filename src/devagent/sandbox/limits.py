@@ -15,7 +15,9 @@ import contextlib
 import os
 import re
 import resource
+import sys
 from collections.abc import Callable
+from pathlib import Path
 
 HEAD_BYTES = 8_000
 TAIL_BYTES = 4_000
@@ -51,6 +53,27 @@ def truncate_output(
     return f"{text[:head]}\n…（已省略 {omitted} 字符）…\n{text[-tail:]}", True
 
 
+def strip_agent_venv(path: str) -> str:
+    """把 agent 自己的虚拟环境从 PATH 里剔除。
+
+    为什么必须这么做：DevAgent 自己通常跑在 `uv run` 下，PATH 里带着本仓库的
+    `.venv/bin`。如果原样传给子进程，生成项目里的 `uv run pytest` 会**借用**
+    我们仓库装好的 pytest —— 项目自己没装依赖也能"测试通过"，这是假阳性。
+    """
+    prefix = Path(sys.prefix).resolve()
+    kept: list[str] = []
+    for entry in path.split(os.pathsep):
+        if not entry:
+            continue
+        try:
+            if Path(entry).resolve().is_relative_to(prefix):
+                continue
+        except OSError:
+            pass
+        kept.append(entry)
+    return os.pathsep.join(kept)
+
+
 def build_env(
     *,
     home: str,
@@ -61,8 +84,9 @@ def build_env(
     env: dict[str, str] = {}
     for key in ENV_ALLOWLIST:
         value = os.environ.get(key)
-        if value:
-            env[key] = value
+        if not value:
+            continue
+        env[key] = strip_agent_venv(value) if key == "PATH" else value
     env["HOME"] = home
     env["TMPDIR"] = tmpdir
     env["PYTHONIOENCODING"] = "utf-8"

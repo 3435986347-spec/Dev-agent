@@ -1,0 +1,28 @@
+# 2026-12-01 15:39:44
+$ devagent verify-dod 20261201-151727-75a2
+┃ 检查项  ┃ 结果 ┃ 命令 / 说明                ┃
+┡━━━━━━━━━╇━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ install │ 通过 │ uv sync --all-extras       │
+│ build   │ 通过 │ uv build --wheel           │
+│ test    │ 通过 │ uv run --no-sync pytest -q │
+│ run     │ 跳过 │ 语言配置未提供 dev_server  │
+│ readme  │ 通过 │ README.md                  │
+└─────────┴──────┴────────────────────────────┘
+
+DoD 全绿
+详情：runs/20261201-151727-75a2/artifacts/dod.json  |  install=✓ build=✓ test=✓ 
+run=— readme=✓
+
+$ devagent verify-dod 20261201-153553-e7d6
+┃ 检查项  ┃ 结果 ┃ 命令 / 说明                ┃
+┡━━━━━━━━━╇━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ install │ 通过 │ uv sync --all-extras       │
+│ build   │ 通过 │ uv build --wheel           │
+│ test    │ 通过 │ uv run --no-sync pytest -q │
+│ run     │ 跳过 │ 语言配置未提供 dev_server  │
+│ readme  │ 通过 │ README.md                  │
+└─────────┴──────┴────────────────────────────┘
+
+DoD 全绿
+详情：runs/20261201-153553-e7d6/artifacts/dod.json  |  install=✓ build=✓ test=✓ 
+run=— readme=✓

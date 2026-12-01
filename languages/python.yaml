@@ -22,7 +22,9 @@ init:
   optional: true
 
 install:
-  cmd: "uv sync"
+  # --all-extras：很多项目把 pytest 放在 [project.optional-dependencies].dev，
+  # 不加这个参数 uv sync 不会装，测试阶段就会"找不到 pytest"
+  cmd: "uv sync --all-extras"
   timeout_s: 600
 
 build:
@@ -35,7 +37,8 @@ run:
   timeout_s: 60
 
 test:
-  cmd: "uv run pytest -q"
+  # --no-sync：环境已在 install 阶段建好，测试阶段不应再触发依赖解析
+  cmd: "uv run --no-sync pytest -q"
   timeout_s: 600
 
 lint:

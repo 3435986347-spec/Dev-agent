@@ -9,9 +9,8 @@ dry-run 下 DoD 记为 `None`（未验证），绝不写成 True —— 报告�
 
 from __future__ import annotations
 
-import json
-
 from devagent.core.context import RunContext
+from devagent.core.dod import DoDChecker, clean_dir_for
 from devagent.core.types import EventKind, GuardResult, Phase, PhaseOutcome, RunState
 from devagent.roles.schemas import ReadmeDoc
 
@@ -31,8 +30,18 @@ class DeliverPhase:
         await self._ensure_readme(state)
         dod = await self._check_dod(state)
         state.dod = dod
-        self.ctx.write_artifact("dod.json", json.dumps(dod, ensure_ascii=False, indent=2))
+        # None = 该项不适用（例如 CLI 项目没有 dev_server），不是失败
+        verified = not any(value is False for value in dod.values())
         self.ctx.emit(EventKind.DECISION, state, {"decision": "dod_checked", "dod": dod})
+
+        if not verified and not self.ctx.dry_run:
+            # 干净环境里装不上/测不过：回修复阶段，而不是硬着头皮交付
+            return PhaseOutcome(
+                next_phase=Phase.FIX,
+                summary=f"DoD 未通过：{self._failed_keys(dod)}",
+                artifacts=["dod.json"],
+                progress=False,
+            )
         return PhaseOutcome(
             next_phase=Phase.DONE,
             summary="交付完成：README 就绪，DoD 已计算",
@@ -42,14 +51,16 @@ class DeliverPhase:
     async def is_complete(self, state: RunState) -> GuardResult:
         if not state.dod:
             return GuardResult(ok=False, reason="DoD 未计算")
-        values = list(state.dod.values())
-        if all(value is True for value in values):
-            return GuardResult(ok=True)
-        if self.ctx.dry_run and not any(value is False for value in values):
-            # dry-run：None 表示未验证，允许通过但报告会明确标注
-            return GuardResult(ok=True)
+        # 只有明确的 False 才算失败。None 表示"该语言没有这项检查"或"dry-run 未验证"，
+        # 报告里会如实标注，但不能因此把整个交付判死。
         failed = [key for key, value in state.dod.items() if value is False]
-        return GuardResult(ok=False, reason=f"DoD 未通过: {failed}")
+        if failed:
+            return GuardResult(
+                ok=False,
+                reason=f"DoD 未通过: {failed}",
+                hint="在干净副本里重跑失败的检查项，修好后再交付",
+            )
+        return GuardResult(ok=True)
 
     # ------------------------------------------------------------------ #
     async def _ensure_readme(self, state: RunState) -> None:
@@ -93,13 +104,25 @@ class DeliverPhase:
                 "run": None,
                 "readme": readme_ok,
             }
-        dod: dict[str, bool | None] = {}
-        for key, suite in (("install", "install"), ("build", "build"), ("test", "test")):
-            step = self.ctx.begin_step(state)
-            result = await self.ctx.tools.call(
-                "test_run", {"suite": suite}, self.ctx.tool_ctx(), phase=self.phase, step=step
-            )
-            dod[key] = result.ok
-        dod["run"] = None  # dev_server 健康检查在 M3 接入
-        dod["readme"] = readme_ok
-        return dod
+
+        # 真实模式：在干净副本里重跑安装/构建/测试/启动，而不是复用 run 的工作区
+        step = self.ctx.begin_step(state)
+        language = self.ctx.language
+        if language is None:
+            from devagent.core.bootstrap import detect_language
+
+            language = detect_language(self.ctx.workspace)
+            self.ctx.language = language
+        checker = DoDChecker(self.ctx.store, language, events=self.ctx.events)
+        result = await checker.run(state, clean_dir=clean_dir_for(self.ctx.store))
+        self.ctx.emit(
+            EventKind.DECISION,
+            state,
+            {"decision": "dod_clean_room", "verified": result["verified"], "step": step},
+        )
+        checks: dict[str, bool | None] = dict(result["checks"])
+        return checks
+
+    @staticmethod
+    def _failed_keys(dod: dict[str, bool | None]) -> list[str]:
+        return [key for key, value in dod.items() if value is False]

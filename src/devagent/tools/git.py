@@ -104,11 +104,23 @@ class GitTool(BaseTool):
             truncated=result.truncated,
         )
 
+    # 沙箱的 HOME 是隔离的，没有 ~/.gitconfig；不注入身份就 commit 不了
+    IDENTITY = ("-c", "user.name=DevAgent", "-c", "user.email=devagent@local")
+
     def _build(self, args: GitArgs, run_id: str) -> str:
-        parts: list[str] = ["git", args.sub]
+        identity = " ".join(self.IDENTITY)
         if args.sub == "commit":
+            # `git commit -am` 只能提交**已跟踪**文件，新建文件会得到
+            # "nothing added to commit"（退出码 1，且提示在 stdout，stderr 为空）。
+            # 所以这里先 add -A，再用 -m 提交；模型传来的 -am/-m 参数一律忽略，
+            # 避免出现两个 message 参数。
             message = f"{args.message}\n\nDevAgent-Run: {run_id}"
-            parts += ["-m", shlex.quote(message)]
+            return (
+                f"git {identity} add -A && "
+                f"git {identity} commit -m {shlex.quote(message)}"
+            )
+
+        parts: list[str] = ["git", *self.IDENTITY, args.sub]
         if args.args:
             parts.append(shlex.join(args.args))
         return " ".join(parts)
