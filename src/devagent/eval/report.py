@@ -115,13 +115,13 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add("| 指标 | 值 |")
     add("|---|---|")
     add(f"| 任务数 | {len(summary.results)} |")
+    unstable_count = sum(1 for item in summary.results if item.status == "unstable")
     add(
-        f"| 通过 / 失败 / 跳过 | {summary.pass_count} / {summary.fail_count} / "
-        f"{summary.skip_count} |"
+        f"| 通过 / 不稳定 / 失败 / 跳过 | {summary.pass_count} / {unstable_count} / "
+        f"{summary.fail_count} / {summary.skip_count} |"
     )
     add(f"| 通过率（不含跳过） | {summary.pass_rate:.0%} |")
-    unstable_count = sum(1 for item in summary.results if not item.stable)
-    add(f"| 不稳定任务 | {unstable_count} |")
+    add(f"| 不稳定任务（有通过的也有没通过的） | {unstable_count} |")
     total_attempts = sum(len(item.attempts) for item in summary.results)
     add(f"| 总运行次数 | {total_attempts}（每个任务 {_repeat_hint(summary)} 次） |")
     add(f"| 加权得分 | {summary.weighted_score:.2f} |")
@@ -137,8 +137,11 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     source, verified = _price_source()
     if source:
         add(f"| 价目来源 | {source}（核对 {verified}） |")
-    covered = sorted({item.language for item in summary.results if item.language})
-    add(f"| 语言覆盖（按任务元数据统计） | {len(covered)} 门（{', '.join(covered)}） |")
+    # 只统计"实际跑过"的语言：被 skip 的任务不算覆盖，否则会把没验证的语言算进来
+    covered = sorted(
+        {item.language for item in summary.results if item.language and item.status != "skip"}
+    )
+    add(f"| 语言覆盖（实际运行过的任务） | {len(covered)} 门（{', '.join(covered)}） |")
     add("")
 
     # ---------------- 明细 ----------------
@@ -320,6 +323,10 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         "就绪只说明本机能执行该语言的命令，不代表有任务覆盖。"
     )
     add("- 「受保护文件未改」只对声明了 `protected_paths` 的任务出现；没有预置文件的任务不适用。")
+    add(
+        "- 成本列显示「未统计」的运行发生在价目配置之前（本次即如此）。"
+        "价目来源与实测成本见 `docs/evidence/M7/40_m74_pricing.log`。"
+    )
     add("")
 
     add("## 9. 一句话总结")
