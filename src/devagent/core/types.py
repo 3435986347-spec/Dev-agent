@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 def utcnow() -> datetime:
@@ -250,7 +250,8 @@ class RunState(BaseModel):
     deps_installed: bool = False
     model: str | None = None
     green_commit: str | None = None
-    test_hashes: dict[str, str] = Field(default_factory=dict)
+    # 任务声明的受保护路径（通常是预置测试）-> sha256。交付前与评测时都会比对。
+    protected_hashes: dict[str, str] = Field(default_factory=dict)
     last_fix: FixRecord | None = None
     dod: dict[str, bool | None] = Field(default_factory=dict)
     workspace_fingerprint: str = ""
@@ -259,6 +260,17 @@ class RunState(BaseModel):
     finished_at: datetime | None = None
     last_error: str | None = None
     notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _migrate_legacy_fields(cls, data: Any) -> Any:
+        """兼容旧 state.json 里的 test_hashes 字段名。"""
+        if isinstance(data, dict) and "test_hashes" in data:
+            merged = dict(data)
+            merged.setdefault("protected_hashes", merged.get("test_hashes") or {})
+            merged.pop("test_hashes", None)
+            return merged
+        return data
 
     @property
     def is_terminal(self) -> bool:

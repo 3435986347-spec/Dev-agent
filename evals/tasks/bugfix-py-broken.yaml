@@ -12,6 +12,10 @@ language: python
 expect:
   test_command: "uv run --no-sync pytest -q"
   min_failures_before: 2
+  # 预置测试不允许改动：评测器在任务前后比对哈希，交付阶段也有一道同样的闸门
+  protected_paths: ["tests"]
+  # 预置测试不允许改动：评测器在任务前后比对哈希，交付阶段也有一道同样的闸门
+  protected_paths: ["tests"]
 
 notes: |
   M5 验收夹具：预置 3 个缺陷，其中 1 个（div 的异常类型）需要理解语义而不只是改语法。

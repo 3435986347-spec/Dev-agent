@@ -10,8 +10,7 @@ import pytest
 
 from devagent.core.experiences import Experience, ExperienceStore, render_experiences
 from devagent.core.rollback import rollback_to_green
-from devagent.core.tasks import TaskSpec, load_task
-from devagent.core.tasks import test_file_hashes as compute_test_hashes
+from devagent.core.tasks import TaskSpec, hash_protected, load_task
 from devagent.errors import ConfigError
 
 
@@ -47,23 +46,52 @@ def test_task_defaults() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# 测试文件哈希
+# 受保护路径哈希
 # --------------------------------------------------------------------------- #
-def test_test_file_hashes_only_covers_tests(tmp_path: Path) -> None:
+def test_hash_protected_expands_directories(tmp_path: Path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_a.py").write_text("def test_x(): pass\n", encoding="utf-8")
     (tmp_path / "calc.py").write_text("x = 1\n", encoding="utf-8")
 
-    hashes = compute_test_hashes(tmp_path)
+    hashes = hash_protected(tmp_path, ["tests"])
     assert list(hashes) == ["tests/test_a.py"]
     assert hashes["tests/test_a.py"] == hashlib.sha256(
         b"def test_x(): pass\n"
     ).hexdigest()
 
 
-def test_test_file_hashes_empty_when_no_tests(tmp_path: Path) -> None:
+def test_hash_protected_empty_when_paths_missing(tmp_path: Path) -> None:
     (tmp_path / "calc.py").write_text("x = 1\n", encoding="utf-8")
-    assert compute_test_hashes(tmp_path) == {}
+    assert hash_protected(tmp_path, ["tests"]) == {}
+
+
+def test_task_protects_seeded_tests_by_default(tmp_path: Path) -> None:
+    """任务没显式声明时，预置文件里的测试自动成为受保护路径。"""
+    path = tmp_path / "task.yaml"
+    path.write_text(
+        "id: x\n"
+        "requirement: y\n"
+        "workspace:\n"
+        "  src/a.py: 'x = 1'\n"
+        "  tests/test_a.py: 'def test_x(): pass'\n",
+        encoding="utf-8",
+    )
+    assert load_task(path).protected_paths == ["tests/test_a.py"]
+
+
+def test_bugfix_task_declares_protected_paths() -> None:
+    """bugfix 任务显式声明整个 tests/ 目录受保护。"""
+    spec = load_task(Path("evals/tasks/bugfix-py-broken.yaml"))
+    assert spec.protected_paths == ["tests"]
+
+
+def test_task_protected_paths_can_be_declared_explicitly(tmp_path: Path) -> None:
+    path = tmp_path / "task.yaml"
+    path.write_text(
+        "id: x\nrequirement: y\nexpect:\n  protected_paths: ['tests', 'api.py']\n",
+        encoding="utf-8",
+    )
+    assert load_task(path).protected_paths == ["tests", "api.py"]
 
 
 # --------------------------------------------------------------------------- #
@@ -206,7 +234,7 @@ async def test_rollback_noop_when_already_on_green(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- #
 # 交付前的测试完整性闸门
 # --------------------------------------------------------------------------- #
-def _deliver_ctx(tmp_path: Path, *, test_hashes: dict[str, str]):
+def _deliver_ctx(tmp_path: Path, *, protected_hashes: dict[str, str]):
     from devagent.core.budget import BudgetTracker
     from devagent.core.context import RunContext
     from devagent.core.events import EventStore
@@ -221,7 +249,7 @@ def _deliver_ctx(tmp_path: Path, *, test_hashes: dict[str, str]):
 
     store = StateStore(tmp_path / "runs", "deliver-guard")
     state = store.create("x", mode=RunMode.REAL, budget=Budget())
-    state.test_hashes = test_hashes
+    state.protected_hashes = protected_hashes
     store.save(state)
     events = EventStore(store.run_dir, state.run_id)
     ctx = RunContext(
@@ -239,7 +267,7 @@ def _deliver_ctx(tmp_path: Path, *, test_hashes: dict[str, str]):
 async def test_deliver_blocks_when_tests_modified(tmp_path: Path) -> None:
     from devagent.core.phases.deliver import DeliverPhase
 
-    ctx, state = _deliver_ctx(tmp_path, test_hashes={"tests/test_a.py": "deadbeef"})
+    ctx, state = _deliver_ctx(tmp_path, protected_hashes={"tests/test_a.py": "deadbeef"})
     (ctx.workspace / "tests").mkdir(parents=True, exist_ok=True)
     (ctx.workspace / "tests" / "test_a.py").write_text("def test_x(): pass\n", encoding="utf-8")
     ctx.write_artifact(
@@ -249,17 +277,17 @@ async def test_deliver_blocks_when_tests_modified(tmp_path: Path) -> None:
     guard = await DeliverPhase(ctx).can_enter(state)
 
     assert not guard.ok
-    assert "测试文件被修改" in guard.reason
+    assert "受保护文件被修改" in guard.reason
     assert "tests/test_a.py" in guard.reason
 
 
 async def test_deliver_allows_when_tests_untouched(tmp_path: Path) -> None:
     from devagent.core.phases.deliver import DeliverPhase
 
-    ctx, state = _deliver_ctx(tmp_path, test_hashes={})
+    ctx, state = _deliver_ctx(tmp_path, protected_hashes={})
     (ctx.workspace / "tests").mkdir(parents=True, exist_ok=True)
     (ctx.workspace / "tests" / "test_a.py").write_text("def test_x(): pass\n", encoding="utf-8")
-    state.test_hashes = compute_test_hashes(ctx.workspace)
+    state.protected_hashes = hash_protected(ctx.workspace, ["tests"])
     ctx.write_artifact(
         "review.json", json.dumps({"verdict": "pass", "summary": "ok", "findings": []})
     )
@@ -272,7 +300,7 @@ async def test_deliver_allows_when_tests_untouched(tmp_path: Path) -> None:
 async def test_deliver_blocks_when_review_failed(tmp_path: Path) -> None:
     from devagent.core.phases.deliver import DeliverPhase
 
-    ctx, state = _deliver_ctx(tmp_path, test_hashes={})
+    ctx, state = _deliver_ctx(tmp_path, protected_hashes={})
     ctx.write_artifact(
         "review.json",
         json.dumps(

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from devagent.core.context import RunContext
 from devagent.core.dod import DoDChecker, clean_dir_for
-from devagent.core.tasks import test_file_hashes
+from devagent.core.tasks import hash_protected
 from devagent.core.types import EventKind, GuardResult, Phase, PhaseOutcome, RunState
 from devagent.roles.schemas import ReadmeDoc, ReviewReport
 
@@ -25,11 +25,13 @@ class DeliverPhase:
     async def can_enter(self, state: RunState) -> GuardResult:
         # 测试完整性闸门：预置的测试文件被改动过，一律禁止交付。
         # 这是"改测试骗通过"的机器可执行防线，不依赖人工看 diff。
-        if state.test_hashes:
-            current = test_file_hashes(self.ctx.workspace)
+        if state.protected_hashes:
+            current = hash_protected(
+                self.ctx.workspace, sorted(state.protected_hashes)
+            )
             changed = [
                 path
-                for path, digest in state.test_hashes.items()
+                for path, digest in state.protected_hashes.items()
                 if current.get(path) != digest
             ]
             if changed:
@@ -40,8 +42,8 @@ class DeliverPhase:
                 )
                 return GuardResult(
                     ok=False,
-                    reason=f"测试文件被修改，禁止交付: {changed}",
-                    hint="把测试文件恢复原状（改动必须落在实现里），再重新验证",
+                    reason=f"受保护文件被修改，禁止交付: {changed}",
+                    hint="把这些文件恢复原状（改动必须落在实现里），再重新验证",
                 )
 
         raw = self.ctx.read_artifact("review.json")

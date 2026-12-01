@@ -89,8 +89,52 @@ def test_report_contains_required_sections() -> None:
 
 def test_report_lists_known_risks() -> None:
     text = render(_summary([_outcome("a", "pass")]))
-    for risk in ("R1", "R9", "R11"):
+    for risk in ("R1", "R11", "R12", "R13", "R14"):
         assert risk in text
+    # R9 是环境派生项：工具链全就绪时不该出现（否则与"11/11 就绪"自相矛盾）
+    assert "| R9 |" not in text
+
+
+def test_report_lists_r9_only_when_toolchain_missing() -> None:
+    summary = _summary([_outcome("a", "pass")])
+    summary.env["languages"] = {
+        "python": {"ready": True, "missing": []},
+        "rust": {"ready": False, "missing": ["cargo"]},
+    }
+    text = render(summary)
+    assert "| R9 |" in text
+    assert "rust(cargo)" in text
+
+
+def test_report_language_coverage_comes_from_task_metadata() -> None:
+    """语言覆盖按任务元数据统计，不按工具链就绪数统计。"""
+    summary = _summary(
+        [
+            _outcome("a", "pass", language="python"),
+            _outcome("b", "pass", language="go"),
+            _outcome("c", "skip", language="rust"),
+        ]
+    )
+    text = render(summary)
+    assert "语言覆盖（按任务元数据统计） | 3 门（go, python, rust）" in text
+    assert "覆盖 3 门语言" in text
+
+
+def test_summary_does_not_claim_protected_check_when_absent() -> None:
+    """没有任何任务做受保护文件检查时，总结里不许声称做过。"""
+    text = render(_summary([_outcome("a", "pass")]))
+    assert "受保护文件未被改动" not in text
+
+
+def test_summary_claims_protected_check_only_for_checked_tasks() -> None:
+    summary = _summary(
+        [
+            _outcome("a", "pass", checks={"done": True, "protected_unchanged": True}),
+            _outcome("b", "pass", checks={"done": True}),
+        ]
+    )
+    text = render(summary)
+    assert "其中 1 个带预置文件的任务受保护文件未被改动" in text
 
 
 def test_report_shows_skip_reason() -> None:

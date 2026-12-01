@@ -10,11 +10,13 @@ from __future__ import annotations
 import asyncio
 import re
 import shutil
+import tempfile
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, Field
 
 from devagent.lang.models import BinarySpec, LanguageConfig
+from devagent.sandbox.limits import build_env
 
 _VERSION = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 _PROBE_TIMEOUT_S = 10.0
@@ -86,17 +88,43 @@ async def probe_binary(
 
     version_text = ""
     detail = ""
+    exit_code = 0
     if spec.version_cmd:
-        try:
-            process = await asyncio.create_subprocess_exec(
-                *spec.version_cmd.split(),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-            )
-            stdout, _ = await asyncio.wait_for(process.communicate(), _PROBE_TIMEOUT_S)
-            version_text = stdout.decode("utf-8", errors="replace").strip()
-        except (TimeoutError, OSError) as exc:
-            detail = f"版本命令失败: {exc}"
+        # 关键：用**与沙箱完全相同**的环境探测（同样的白名单、同样的隔离 HOME）。
+        # 早期版本直接继承父进程环境，于是出现"探测说可用、沙箱里跑不了"：
+        # rustup 的 shim 在，但隔离 HOME 里没有 default toolchain（实测踩到）。
+        with tempfile.TemporaryDirectory(prefix="devagent-probe-") as scratch:
+            env = build_env(home=scratch, tmpdir=scratch)
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    *spec.version_cmd.split(),
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.STDOUT,
+                    env=env,
+                )
+                stdout, _ = await asyncio.wait_for(
+                    process.communicate(), _PROBE_TIMEOUT_S
+                )
+                version_text = stdout.decode("utf-8", errors="replace").strip()
+                exit_code = process.returncode or 0
+            except (TimeoutError, OSError) as exc:
+                detail = f"版本命令失败: {exc}"
+                exit_code = -1
+
+    if exit_code != 0:
+        # 命令存在但跑不起来（缺运行时、缺默认工具链、动态库缺失……）：
+        # 一律按"不可用"处理，而不是"存在即就绪"。
+        status = ToolchainStatus(
+            name=spec.name,
+            found=False,
+            path=path,
+            meets_min=False,
+            install_hint=spec.install_hint,
+            detail=f"命令存在但执行失败（exit={exit_code}）: {version_text[:160]}",
+        )
+        if cache is not None:
+            cache.results[spec.name] = status
+        return status
 
     parsed = _parse_version(version_text) if version_text else None
     meets: bool | None = None

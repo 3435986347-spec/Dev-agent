@@ -18,9 +18,12 @@ _CHECK_LABELS = {
     "done": "阶段完成",
     "dod": "DoD",
     "independent_test": "独立测试",
-    "tests_unchanged": "测试未改",
+    "protected_unchanged": "受保护文件未改",
     "review": "审查",
 }
+
+# 手写条目必须带核对日期：环境会变，日期是它唯一的可信度来源
+_LIMITS_REVIEWED_AT = "2026-12-01"
 
 
 def _fmt_cost(item) -> str:  # type: ignore[no-untyped-def]
@@ -65,21 +68,24 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         else "未统计（模型价目未知）"
     )
     add(f"| 总成本 | {cost_cell} |")
+    covered = sorted({item.language for item in summary.results if item.language})
+    add(f"| 语言覆盖（按任务元数据统计） | {len(covered)} 门（{', '.join(covered)}） |")
     add("")
 
     # ---------------- 明细 ----------------
     add("## 2. 逐任务结果")
     add("")
-    add("| 任务 | 状态 | 步数 | 耗时 | tokens | 成本 | 关键检查 |")
-    add("|---|---|---|---|---|---|---|")
+    add("| 任务 | 语言 | 状态 | 步数 | 耗时 | tokens | 成本 | 关键检查 |")
+    add("|---|---|---|---|---|---|---|---|")
     for item in summary.results:
         checks = " ".join(
             f"{_CHECK_LABELS.get(key, key)}{'✓' if value else '✗'}"
             for key, value in item.checks.items()
         )
         add(
-            f"| `{item.task_id}` | {_status_cell(item)} | {item.steps} | "
-            f"{item.duration_s:.0f}s | {item.tokens:,} | {_fmt_cost(item)} | {checks or '-'} |"
+            f"| `{item.task_id}` | {item.language or '-'} | {_status_cell(item)} | "
+            f"{item.steps} | {item.duration_s:.0f}s | {item.tokens:,} | "
+            f"{_fmt_cost(item)} | {checks or '-'} |"
         )
     add("")
 
@@ -109,6 +115,10 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add(f"- 语言工具链就绪：{len(ready)}/{len(languages)}（{', '.join(sorted(ready))}）")
     if not_ready:
         add(f"- 工具链缺失：{not_ready}")
+    add(
+        "- **工具链就绪 ≠ 评测覆盖**：就绪指本机能执行该语言的 install/build/test，"
+        "评测覆盖只看第 2 节里有任务的语言。"
+    )
     add("")
 
     # ---------------- 限制 ----------------
@@ -119,11 +129,19 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add("| 编号 | 限制 | 影响 |")
     add("|---|---|---|")
     add(
-        "| R1 | 本机无 Docker，`local` 后端未做内核级隔离 | "
-        "不能执行不可信代码；网络外连靠策略拦截，可绕过 |"
+        "| R1 | 本机无 Docker，`local` 后端未做内核级隔离（手写，核对于 "
+        f"{_LIMITS_REVIEWED_AT}） | 不能执行不可信代码；网络外连靠策略拦截，可绕过 |"
     )
-    add("| R9 | 部分语言工具链缺失（见上） | 缺失语言的评测只能 `skip`，不能算通过 |")
-    add("| R11 | macOS 无 cgroup，`RLIMIT_AS` 不可靠 | 内存炸弹只能事后发现，不能预防 |")
+    if not_ready:
+        missing = "、".join(f"{key}({', '.join(value or [])})" for key, value in not_ready.items())
+        add(
+            f"| R9 | 工具链缺失：{missing}（环境检测，{_LIMITS_REVIEWED_AT}） | "
+            "对应语言的评测只能 `skip`，不能算通过 |"
+        )
+    add(
+        "| R11 | macOS 无 cgroup，`RLIMIT_AS` 不可靠（手写，核对于 "
+        f"{_LIMITS_REVIEWED_AT}） | 内存炸弹只能事后发现，不能预防 |"
+    )
     add(
         "| R12 | 模型价目未知（`deepseek-flash` 不在价目表） | "
         "成本列显示\"未统计\"，不能用于预算决策 |"
@@ -194,11 +212,21 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
 
     add("## 8. 一句话总结")
     add("")
+    covered = sorted({item.language for item in summary.results if item.language})
+    checked = {key for item in summary.results for key, ok in item.checks.items() if ok}
+    guarantees = ["干净副本可安装/可构建/测试全绿"]
+    if "protected_unchanged" in checked:
+        n = sum(1 for item in summary.results if "protected_unchanged" in item.checks)
+        guarantees.append(f"其中 {n} 个带预置文件的任务受保护文件未被改动")
+    if "review" in checked:
+        guarantees.append("审查无 blocker")
     if summary.pass_rate >= 0.8:
         add(
-            f"在 {len(summary.results)} 个覆盖 5 门语言的真实任务上，"
-            f"通过率 {summary.pass_rate:.0%}（加权 {summary.weighted_score:.2f}），"
-            "每个通过的任务都满足：干净副本可安装/可构建/测试全绿、测试未被改动、审查无 blocker。"
+            f"在 {len(summary.results)} 个自建小型任务（覆盖 {len(covered)} 门语言："
+            f"{', '.join(covered)}）上，通过率 {summary.pass_rate:.0%}"
+            f"（加权 {summary.weighted_score:.2f}）；每个通过的任务都满足："
+            + "、".join(guarantees)
+            + "。"
         )
     else:
         add(

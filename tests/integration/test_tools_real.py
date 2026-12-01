@@ -200,3 +200,44 @@ async def test_apply_diff_creates_new_file(env) -> None:
     result = await registry.call("fs_apply_diff", {"patch_text": patch}, ctx)
     assert result.ok, result.summary
     assert (workspace / "new.py").read_text(encoding="utf-8") == "a = 1\nb = 2\n"
+
+
+async def test_test_run_failure_keeps_output_when_unparsable(env) -> None:
+    """回归：解析不出结构化失败时，必须带上输出尾部。
+
+    实测：`go test ./...` 失败输出是 `--- FAIL: ... / FAIL`，既没有 pytest 的
+    FAILED 行也不含 "Error"，早期只回"退出码 1"，调试器在零信息下盲改两轮。
+    """
+    registry, ctx, _ = env
+    fake = (
+        "import sys; "
+        "print('--- FAIL: TestCount (0.00s)'); "
+        "print('    wc_test.go:25: expected 3, got 2'); "
+        "print('FAIL'); "
+        "sys.exit(1)"
+    )
+    result = await registry.call(
+        "test_run", {"suite": "test", "command": f"python3 -c \"{fake}\""}, ctx
+    )
+    assert not result.ok
+    message = result.data["failures"][0]["message"]
+    assert "--- FAIL: TestCount" in message
+    assert "expected 3, got 2" in message
+    assert "--- FAIL" in result.summary
+
+
+async def test_git_commit_without_changes_is_not_an_error(env) -> None:
+    """回归：无改动时 `git commit` 退出码 1，但这不是失败。
+
+    实测：bugfix 任务里"回归确认"类任务没有文件改动，每次提交都记一条空错误，
+    并触发一次无意义的重试（6 次）。
+    """
+    registry, ctx, workspace = env
+    assert (await registry.call("git", {"sub": "init"}, ctx)).ok
+    (workspace / "a.txt").write_text("x", encoding="utf-8")
+    first = await registry.call("git", {"sub": "commit", "message": "feat: a"}, ctx)
+    assert first.ok, first.summary
+
+    second = await registry.call("git", {"sub": "commit", "message": "feat: again"}, ctx)
+    assert second.ok, second.summary
+    assert "无改动" in second.summary

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from devagent.core.context import RunContext
-from devagent.core.phases.common import repo_map_for, state_brief
+from devagent.core.phases.common import file_excerpts, repo_map_for, state_brief
 from devagent.core.types import EventKind, GuardResult, Phase, PhaseOutcome, RunState
 from devagent.roles.schemas import ReviewReport
 
@@ -21,12 +21,18 @@ class ReviewPhase:
 
     async def run(self, state: RunState) -> PhaseOutcome:
         step = self.ctx.begin_step(state)
+        # 上一轮的结论要在覆盖前读出来：否则审查器看不到"上一轮报了什么"，
+        # 只能对着同一份输入再判一次（实测会连续 3 轮给出同样的 fail）。
+        previous = self._previous_findings()
+        changed = await self._changed_files(state)
         brief = (
             f"## 规格\n\n{self.ctx.read_artifact('spec.md')}\n\n"
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
             f"## 验证结果\n\n{self.ctx.read_artifact('verify.json')}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
+            f"## 变更文件内容（相对上一个绿点）\n\n{file_excerpts(self.ctx, changed)}\n\n"
+            f"{previous}"
             "请按审查清单逐项检查，重点看：功能是否真的实现、测试是否被改动、"
             "有没有 TODO/桩代码、错误路径是否处理。"
         )
@@ -77,6 +83,50 @@ class ReviewPhase:
         return GuardResult(ok=True)
 
     # ------------------------------------------------------------------ #
+    async def _changed_files(self, state: RunState) -> list[str]:
+        """取相对上一个绿点变更的文件列表；拿不到就退回计划里声明过的文件。"""
+        base = state.green_commit
+        if base:
+            result = await self.ctx.tools.call(
+                "git",
+                {"sub": "diff", "args": ["--name-only", base, "HEAD"]},
+                self.ctx.tool_ctx(),
+                phase=self.phase,
+                step=state.step,
+            )
+            if result.ok:
+                changed = [
+                    line.strip()
+                    for line in result.stdout.splitlines()
+                    if line.strip() and not line.startswith("DevAgent-Run:")
+                ]
+                if changed:
+                    return changed[:6]
+        planned: list[str] = []
+        for task in state.plan:
+            planned.extend(path for path in task.files if path not in planned)
+        return planned[:6]
+
+    def _previous_findings(self) -> str:
+        """把上一轮 blocker 交给审查器，避免"同一份输入重复判 fail"。"""
+        raw = self.ctx.read_artifact("review.json")
+        if not raw:
+            return ""
+        try:
+            report = ReviewReport.model_validate_json(raw)
+        except ValueError:
+            return ""
+        if report.verdict != "fail" or not report.blockers:
+            return ""
+        lines = ["## 上一轮审查意见（先逐条确认是否已修复）\n"]
+        for item in report.blockers:
+            location = item.file + (f":{item.line}" if item.line else "")
+            lines.append(f"- [{location}] {item.issue}")
+        lines.append(
+            "\n如果某条已经在代码里修好，**不要再报**；仍然存在才继续报，并给出当前文件与行号。\n"
+        )
+        return "\n".join(lines) + "\n"
+
     def _write_findings(self, report: ReviewReport) -> None:
         lines = [f"# 审查意见（verdict={report.verdict}）\n", f"{report.summary}\n"]
         for item in report.findings:

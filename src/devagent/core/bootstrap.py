@@ -5,6 +5,7 @@ CLI 与测试都从这里进，避免"CLI 里能跑、测试里跑不起来"的�
 
 from __future__ import annotations
 
+import os
 import secrets
 from datetime import datetime
 from pathlib import Path
@@ -13,7 +14,7 @@ from devagent.core.budget import BudgetTracker
 from devagent.core.context import RunContext
 from devagent.core.events import EventStore
 from devagent.core.state import StateStore, workspace_fingerprint
-from devagent.core.tasks import TaskSpec, seed_workspace, test_file_hashes
+from devagent.core.tasks import TaskSpec, hash_protected, seed_workspace
 from devagent.core.types import Budget, EventKind, RunMode, RunState
 from devagent.errors import ConfigError, WorkspaceMismatchError
 from devagent.lang.models import LanguageConfig
@@ -76,7 +77,18 @@ def build_provider(
         return ReplayProvider(record_dir)
     if normalized in {"deepseek", "openai", "openai-compat", "compat"}:
         pricing = Pricing(load_prices(pricing_file))
-        return provider_from_env(pricing=pricing, record_dir=record_dir)
+        # `--provider deepseek` 必须自带该家的端点与模型默认值。
+        # 否则只设了 API key 的用户会打到 openai.com 并收到 401——
+        # 报错信息看起来像"密钥错了"，实际是端点错了（M7.0 干净复现时踩到）。
+        # 环境变量仍然优先，可以覆盖。
+        base_url = os.environ.get("DEVAGENT_LLM_BASE_URL")
+        model = os.environ.get("DEVAGENT_LLM_MODEL")
+        if normalized == "deepseek":
+            base_url = base_url or "https://api.deepseek.com/v1"
+            model = model or "deepseek-flash"
+        return provider_from_env(
+            model=model, base_url=base_url, pricing=pricing, record_dir=record_dir
+        )
     raise ConfigError(f"未知 provider: {kind}（可选: mock / deepseek / openai / replay）")
 
 
@@ -163,7 +175,7 @@ async def create_run(
         state.workspace_fingerprint = workspace_fingerprint(store.workspace)
         if task.language:
             state.language = task.language
-        state.test_hashes = test_file_hashes(store.workspace)
+        state.protected_hashes = hash_protected(store.workspace, task.protected_paths)
         state.notes.append(f"task:{task.id}（预置 {len(seeded)} 个文件）")
         store.save(state)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)

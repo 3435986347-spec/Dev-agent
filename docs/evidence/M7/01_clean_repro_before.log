@@ -1,0 +1,20 @@
+# 2026-12-01 17:53:01 | clone of 7b90bab
+# 目录: /tmp/m7-clean/repo（工作区之外，无 .env）
+
+$ uv sync --all-extras   # README 原文是 uv sync，装不上 pytest
+ + ruff==0.17.6
+ + tree-sitter==0.27.0
+ + types-pyyaml==6.0.12.20261122
+
+$ uv run pytest tests -q
+..........ss...s.......s................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 70%]
+........................................................................ [ 93%]
+....................                                                     [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_language_templates.py:223: csharp 工具链不可用: dotnet
+SKIPPED [1] tests/integration/test_language_templates.py:223: go 工具链不可用: go
+SKIPPED [1] tests/integration/test_language_templates.py:223: rust 工具链不可用: cargo
+SKIPPED [1] tests/integration/test_sandbox_docker.py:30: Docker 不可用：docker 命令不存在（安装 Docker Desktop 后可用）
+304 passed, 4 skipped in 51.12s

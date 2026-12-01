@@ -34,10 +34,14 @@
 ## 现在就能跑（M3）
 
 ```bash
-uv sync
+# --all-extras 是必须的：pytest/ruff/mypy 都在 [project.optional-dependencies].dev 里，
+# 只跑 `uv sync` 会装不上 pytest，测试根本起不来。
+uv sync --all-extras
 
 # 真实跑一个项目（需要 DeepSeek 密钥，见下）
 export DEVAGENT_LLM_API_KEY=sk-...
+# --provider deepseek 自带端点与模型默认值（api.deepseek.com/v1 + deepseek-flash），
+# 想换模型再显式设置 DEVAGENT_LLM_MODEL / DEVAGENT_LLM_BASE_URL
 uv run devagent run "做一个待办事项 Web 应用：FastAPI /items 增删查改 + 静态页面，带 pytest 和 README" \
   --provider deepseek --no-dry-run --max-steps 60
 
@@ -73,7 +77,19 @@ uv run ruff check src tests && uv run mypy src/devagent
 uv run pytest tests -q --cov
 ```
 
-密钥只经环境变量注入，**不要写进代码**。项目里已提供 `.env.example`，本地可放在 `.env`（已 gitignore）。
+密钥只经环境变量注入，**不要写进代码**。变量清单见 `.env.example`。
+
+> 安全提示：`.env` 放在项目目录里意味着 agent 的工作区里有一份明文密钥。
+> M7.1 起支持从 `~/.config/devagent/env`（工作区之外、权限 0600）加载，推荐改用那个位置。
+
+### 环境变量
+
+| 变量 | 必填 | 说明 |
+|---|---|---|
+| `DEVAGENT_LLM_API_KEY` | 真实运行必填 | 模型密钥；建议用额度受限的专用 key |
+| `DEVAGENT_LLM_BASE_URL` | 否 | 默认随 provider 走（deepseek → `https://api.deepseek.com/v1`） |
+| `DEVAGENT_LLM_MODEL` | 否 | 默认 `deepseek-flash` |
+| `DEVAGENT_ALLOW_LOCAL` | 见安全模型 | 允许使用 `local` 后端（M7.1 起非测试场景需显式开启） |
 
 产物结构：`runs/<run_id>/{state.json, events.jsonl, artifacts/, workspace/}`。
 dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显示"未验证"而不是"通过"。
@@ -111,6 +127,9 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 - 沙箱会透传 `RUSTUP_HOME` / `CARGO_HOME` / `DOTNET_ROOT` 等工具链目录（否则隔离的 HOME
   让 rustup 找不到工具链）。代价是依赖缓存与宿主共享，工作区仍然隔离。
 - 缺 `shellcheck` / `ripgrep` → shell 的 lint 与文本检索走可选/兜底路径。
+- **测试数量取决于 PATH**：`tests/integration/test_language_templates.py` 对工具链不在 PATH 上的语言
+  会自动 skip。本机全量是 307 passed / 1 skipped；干净环境（未把 Go/Rust/.NET 加入 PATH）是
+  304 passed / 4 skipped。这不是回归，是同一套测试在不同环境下的如实表现。
 
 ## 路线图
 

@@ -90,8 +90,14 @@ class TestRun(BaseTool):
                 f"（退出码 {result.exit_code}）"
             )
         else:
-            names = ", ".join(item["name"] for item in failures[:3])
-            summary = f"{args.suite} 失败（退出码 {result.exit_code}）：{names}"
+            first = failures[0] if failures else {"name": args.suite, "message": ""}
+            if first["name"] == args.suite:
+                # 解析不出具体用例时，摘要直接给出首行错误，别让模型再问一次
+                detail = (first.get("message") or "").splitlines()
+                summary = f"{args.suite} 失败（退出码 {result.exit_code}）：{detail[0][:160]}"
+            else:
+                names = ", ".join(item["name"] for item in failures[:3])
+                summary = f"{args.suite} 失败（退出码 {result.exit_code}）：{names}"
 
         return ToolResult(
             ok=ok,
@@ -166,7 +172,19 @@ class TestRun(BaseTool):
         if exit_code == 127 and not hint:
             # 127 = command not found。多数情况是依赖没装，而不是代码写错
             hint = "命令不存在（exit 127）：依赖可能还没安装，先跑 install 套件"
-        return [{"name": suite, "message": hint or f"退出码 {exit_code}"}]
+        if not hint:
+            # 解析不出结构化失败时，**必须**把输出尾部带上。
+            # 实测教训：`go test ./...` 失败时输出是 "--- FAIL: ... / FAIL"，
+            # 既没有 pytest 的 FAILED 行也不含 "Error"，于是这里只回了"退出码 1"。
+            # 调试器连续两轮在零信息条件下盲改（go-cli-wordcount 任务白烧 2 轮）。
+            hint = TestRun._tail(text) or f"退出码 {exit_code}（无输出）"
+        return [{"name": suite, "message": hint}]
+
+    @staticmethod
+    def _tail(text: str, lines: int = 12, limit: int = 900) -> str:
+        """取输出尾部若干非空行——失败原因通常在最后几行。"""
+        picked = [line.rstrip() for line in text.splitlines() if line.strip()]
+        return "\n".join(picked[-lines:])[:limit]
 
     @staticmethod
     def _error_context(text: str, limit: int = 800) -> str:

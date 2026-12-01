@@ -157,3 +157,44 @@ def test_no_hardcoded_language_branches_in_core() -> None:
             if pattern.search(line):
                 offenders.append(f"{path.relative_to(root)}:{lineno}")
     assert not offenders, f"发现硬编码语言判断: {offenders}"
+
+
+async def test_probe_treats_broken_binary_as_missing(monkeypatch) -> None:
+    """回归：命令存在但执行失败，不能算"就绪"。
+
+    实测场景：rustup 的 shim 在 PATH 上，但隔离 HOME 里没有 default toolchain，
+    `cargo --version` 退出码 1。早期实现只看 shutil.which，于是探测说"就绪"、
+    真正执行时报 "could not choose a version of cargo to run"。
+    """
+    from devagent.lang.models import BinarySpec
+    from devagent.lang.probe import probe_binary
+
+    # 用一个"存在但必然失败"的命令：/usr/bin/false
+    status = await probe_binary(
+        BinarySpec(name="false", version_cmd="false --version", install_hint="n/a")
+    )
+    assert status.found is False
+    assert status.meets_min is False
+    assert "执行失败" in status.detail
+
+
+async def test_probe_uses_sandbox_like_env(tmp_path, monkeypatch) -> None:
+    """探测必须使用与沙箱相同的环境（隔离 HOME），否则会得出"可用"的假结论。"""
+    import os
+    import stat
+
+    from devagent.lang.models import BinarySpec
+    from devagent.lang.probe import probe_binary
+
+    binary = tmp_path / "fakebin"
+    binary.write_text("#!/bin/sh\necho \"home=$HOME\"\n", encoding="utf-8")
+    binary.chmod(binary.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+    status = await probe_binary(
+        BinarySpec(name="fakebin", version_cmd="fakebin", install_hint="n/a")
+    )
+    assert status.found is True
+    assert status.version is not None
+    home = os.path.expanduser("~")  # noqa: ASYNC240 - 测试里读一次环境变量可忽略
+    assert home not in status.version, "探测用了宿主 HOME，与沙箱不一致"

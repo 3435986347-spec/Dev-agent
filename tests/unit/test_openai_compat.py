@@ -222,3 +222,32 @@ def test_key_never_reaches_child_process_env(monkeypatch) -> None:
     monkeypatch.setenv("DEVAGENT_LLM_API_KEY", "sk-test-123")
     env = build_env(home="/tmp/h", tmpdir="/tmp/t")
     assert "DEVAGENT_LLM_API_KEY" not in env
+
+
+def test_deepseek_provider_has_own_defaults(monkeypatch) -> None:
+    """回归：`--provider deepseek` 必须自带端点与模型默认值。
+
+    早期只设 API key 的用户会打到 api.openai.com 并收到 401——报错像"密钥错了"，
+    实际是端点错了。M7.0 干净复现时踩到。
+    """
+    from devagent.core.bootstrap import build_provider
+
+    monkeypatch.setenv("DEVAGENT_LLM_API_KEY", "sk-test-123")
+    monkeypatch.delenv("DEVAGENT_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("DEVAGENT_LLM_MODEL", raising=False)
+
+    provider = build_provider("deepseek")
+    assert provider.url.startswith("https://api.deepseek.com/v1")
+    assert provider.model == "deepseek-flash"
+
+
+def test_deepseek_env_overrides_defaults(monkeypatch) -> None:
+    from devagent.core.bootstrap import build_provider
+
+    monkeypatch.setenv("DEVAGENT_LLM_API_KEY", "sk-test-123")
+    monkeypatch.setenv("DEVAGENT_LLM_BASE_URL", "https://example.test/v1")
+    monkeypatch.setenv("DEVAGENT_LLM_MODEL", "custom-model")
+
+    provider = build_provider("deepseek")
+    assert provider.url.startswith("https://example.test/v1")
+    assert provider.model == "custom-model"

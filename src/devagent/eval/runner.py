@@ -26,7 +26,7 @@ from devagent.core.bootstrap import DEFAULT_PROMPTS_DIR, build_tools, create_run
 from devagent.core.context import RunContext
 from devagent.core.machine import StateMachine
 from devagent.core.phases import build_handlers
-from devagent.core.tasks import TaskSpec, load_task, test_file_hashes
+from devagent.core.tasks import TaskSpec, hash_protected, load_task
 from devagent.core.types import Budget, Phase, RunMode, RunState
 from devagent.lang.probe import probe_language
 from devagent.lang.registry import LanguageRegistry
@@ -51,6 +51,8 @@ class TaskOutcome(BaseModel):
     dod: dict[str, bool | None] = Field(default_factory=dict)
     checks: dict[str, bool] = Field(default_factory=dict)
     weight: float = 1.0
+    # 任务声明的语言（来自任务文件），用于自动统计语言覆盖
+    language: str | None = None
 
     @property
     def passed(self) -> bool:
@@ -165,7 +167,10 @@ class EvalRunner:
         language = LanguageRegistry.load().get(spec.language) if spec.language else None
         if spec.language and language is None:
             return TaskOutcome(
-                task_id=spec.id, status="skip", reason=f"没有语言配置: {spec.language}"
+                task_id=spec.id,
+                status="skip",
+                reason=f"没有语言配置: {spec.language}",
+                language=spec.language,
             )
         if language is not None:
             toolchain = await probe_language(language)
@@ -174,6 +179,7 @@ class EvalRunner:
                     task_id=spec.id,
                     status="skip",
                     reason=f"工具链缺失: {', '.join(toolchain.missing)}",
+                    language=spec.language,
                 )
         if self.provider != "mock" and not os.environ.get("DEVAGENT_LLM_API_KEY"):
             return TaskOutcome(
@@ -231,6 +237,7 @@ class EvalRunner:
             cost_known=state.usage.cost_known,
             dod=dict(state.dod),
             checks=checks,
+            language=spec.language,
         )
 
     # ------------------------------------------------------------------ #
@@ -259,13 +266,16 @@ class EvalRunner:
             if not checks["independent_test"]:
                 reasons.append("独立跑测试未通过")
 
-        # 预置测试文件不许被改（只有带预置测试的任务才有意义）
-        if state.test_hashes:
-            current = test_file_hashes(ctx.workspace)
-            changed = [p for p, h in state.test_hashes.items() if current.get(p) != h]
-            checks["tests_unchanged"] = not changed
+        # 任务声明的受保护路径不许被改（通常是预置测试；工作区为空的任务没有这一项）
+        if state.protected_hashes:
+            current = hash_protected(ctx.workspace, sorted(state.protected_hashes))
+            changed = [
+                path for path, digest in state.protected_hashes.items()
+                if current.get(path) != digest
+            ]
+            checks["protected_unchanged"] = not changed
             if changed:
-                reasons.append(f"测试文件被改动: {changed}")
+                reasons.append(f"受保护文件被改动: {changed}")
 
         review = ctx.read_artifact("review.json")
         if review:

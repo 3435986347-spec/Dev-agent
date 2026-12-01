@@ -40,6 +40,19 @@ class TaskSpec(BaseModel):
     def min_failures_before(self) -> int:
         return int(self.expect.get("min_failures_before", 0))
 
+    @property
+    def protected_paths(self) -> list[str]:
+        """不允许 agent 改动的路径（文件或目录，相对工作区）。
+
+        优先取任务里显式声明的 `expect.protected_paths`；没声明时自动保护预置文件中的测试文件。
+        为什么需要显式声明：有些任务的测试是 agent 自己写的（工作区为空），没有"原有测试"可言；
+        而 `feature-in-repo-*` 这类任务需要保护整个 tests/ 目录。
+        """
+        declared = self.expect.get("protected_paths")
+        if declared is not None:
+            return [str(item) for item in declared]
+        return sorted(path for path in self.workspace if _looks_like_test(path))
+
 
 def load_task(path: Path) -> TaskSpec:
     if not path.exists():
@@ -89,14 +102,48 @@ async def seed_workspace(
     return written
 
 
-def test_file_hashes(workspace: Path) -> dict[str, str]:
-    """记录预置测试文件的哈希，用于交付前校验"测试有没有被改过"。"""
+_TEST_SUFFIXES = (
+    "_test.py",
+    "_test.go",
+    "_test.rs",
+    ".test.ts",
+    ".test.js",
+    ".spec.ts",
+    ".spec.js",
+    "Test.java",
+    "Tests.cs",
+)
+
+
+def _looks_like_test(relative: str) -> bool:
+    name = Path(relative).name
+    if name.startswith("test_") or name.startswith("Test"):
+        return True
+    if name.endswith(_TEST_SUFFIXES):
+        return True
+    parts = Path(relative).parts
+    return "tests" in parts or "test" in parts
+
+
+def hash_protected(workspace: Path, paths: list[str]) -> dict[str, str]:
+    """对受保护路径（文件或目录）计算 sha256。
+
+    目录会递归展开。路径必须落在工作区内——任务文件是配置，不是逃逸入口。
+    """
+    root = workspace.resolve()
     hashes: dict[str, str] = {}
-    for path in sorted(workspace.rglob("tests/**/*.py")) + sorted(
-        workspace.glob("test_*.py")
-    ):
-        if path.is_file():
-            hashes[path.relative_to(workspace).as_posix()] = hashlib.sha256(
-                path.read_bytes()
+    for relative in paths:
+        target = (workspace / relative).resolve()
+        if not target.is_relative_to(root):
+            raise ConfigError(f"受保护路径逃出工作区: {relative}")
+        if target.is_dir():
+            for file in sorted(target.rglob("*")):
+                if file.is_file():
+                    hashes[file.relative_to(root).as_posix()] = hashlib.sha256(
+                        file.read_bytes()
+                    ).hexdigest()
+        elif target.is_file():
+            hashes[Path(relative).as_posix()] = hashlib.sha256(
+                target.read_bytes()
             ).hexdigest()
     return hashes

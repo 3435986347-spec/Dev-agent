@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import re
 import shlex
 from typing import ClassVar, Literal
 
@@ -32,6 +33,11 @@ GitSub = Literal[
     "stash",
     "rm",
 ]
+
+_NOTHING_TO_COMMIT = re.compile(
+    r"nothing to commit|no changes added to commit|nothing added to commit",
+    re.IGNORECASE,
+)
 
 # 明确禁止的参数组合（策略层也会拦，这里是第二道防线）
 _FORBIDDEN: tuple[tuple[str, tuple[str, ...]], ...] = (
@@ -88,11 +94,30 @@ class GitTool(BaseTool):
             return self.fail(ToolCode.SANDBOX_ERROR, f"git 执行失败: {exc}")
 
         ok = result.exit_code == 0
-        summary = (
-            f"git {args.sub} 成功"
-            if ok
-            else f"git {args.sub} 失败（退出码 {result.exit_code}）：{_first(result.stderr)}"
-        )
+        combined = f"{result.stderr}\n{result.stdout}"
+        if (
+            not ok
+            and args.sub == "commit"
+            and _NOTHING_TO_COMMIT.search(combined)
+        ):
+            # "nothing to commit" 不是错误：任务本来就没产生改动（例如"回归确认"类任务）。
+            # 早期把它当失败，每次都会记一条空错误的 ERROR，并触发一次无意义的重试。
+            return ToolResult(
+                ok=True,
+                code=ToolCode.OK,
+                summary="git commit 跳过：工作区无改动",
+                stdout=result.stdout,
+                stderr=result.stderr,
+                exit_code=0,
+                duration_ms=result.duration_ms,
+                truncated=result.truncated,
+            )
+        if ok:
+            summary = f"git {args.sub} 成功"
+        else:
+            # git 常把提示写 stdout（stderr 为空），只取 stderr 会得到空错误信息
+            detail = _first(result.stderr) or _first(result.stdout)
+            summary = f"git {args.sub} 失败（退出码 {result.exit_code}）：{detail}"
         return ToolResult(
             ok=ok,
             code=ToolCode.OK if ok else ToolCode.INTERNAL,
