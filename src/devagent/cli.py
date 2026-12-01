@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -92,6 +93,8 @@ async def _execute(
     interactive: bool,
     force: bool,
     prompts_dir: Path,
+    sandbox_backend: str | None = None,
+    allow_local_run: bool = False,
 ) -> RunState:
     mode = RunMode.DRY_RUN if dry_run else RunMode.REAL
     asker = (lambda question: typer.prompt(question)) if interactive else None
@@ -106,6 +109,8 @@ async def _execute(
             interactive=interactive,
             asker=asker,
             force=force,
+            sandbox_backend=sandbox_backend,
+            allow_local_run=allow_local_run,
         )
     else:
         assert requirement is not None
@@ -119,6 +124,8 @@ async def _execute(
             interactive=interactive,
             asker=asker,
             task=task,  # type: ignore[arg-type]
+            sandbox_backend=sandbox_backend,
+            allow_local_run=allow_local_run,
         )
 
     machine = StateMachine(
@@ -131,6 +138,17 @@ async def _execute(
         return await machine.run(state)
     finally:
         await ctx.aclose()
+
+
+@app.callback()
+def _bootstrap_config() -> None:
+    """加载 `~/.config/devagent/env`（工作区之外，权限 0600）。
+
+    进程环境变量优先，不会被文件覆盖——CI 里直接 export 仍然有效。
+    """
+    from devagent.config.secrets import apply_env_file
+
+    apply_env_file()
 
 
 @app.command()
@@ -147,6 +165,12 @@ def run(
     stop_after: str | None = typer.Option(None, help="在该阶段完成后停下（便于演示中断恢复）"),
     runs_dir: Path = typer.Option(Path("runs"), help="运行产物目录"),
     interactive: bool = typer.Option(False, "--interactive", help="澄清阶段向用户提问"),
+    sandbox_backend: str | None = typer.Option(
+        None, "--sandbox", help="沙箱后端：seatbelt / docker / local（默认选已验证的最强后端）"
+    ),
+    allow_local: bool = typer.Option(
+        False, "--allow-local", help="允许在 local 后端上真实执行（等价 DEVAGENT_ALLOW_LOCAL=1）"
+    ),
     log_level: str = typer.Option("WARNING", help="日志级别"),
 ) -> None:
     """启动一次新的开发任务。"""
@@ -183,6 +207,8 @@ def run(
                 interactive=interactive,
                 force=False,
                 prompts_dir=DEFAULT_PROMPTS_DIR,
+                sandbox_backend=sandbox_backend,
+                allow_local_run=allow_local,
             )
         )
     except DevAgentError as exc:
@@ -203,6 +229,8 @@ def resume(
     runs_dir: Path = typer.Option(Path("runs")),
     interactive: bool = typer.Option(False, "--interactive"),
     force: bool = typer.Option(False, "--force", help="工作区指纹不一致时仍继续"),
+    sandbox_backend: str | None = typer.Option(None, "--sandbox"),
+    allow_local: bool = typer.Option(False, "--allow-local"),
     log_level: str = typer.Option("WARNING"),
 ) -> None:
     """从中断处恢复一次运行。"""
@@ -222,6 +250,8 @@ def resume(
                 interactive=interactive,
                 force=force,
                 prompts_dir=DEFAULT_PROMPTS_DIR,
+                sandbox_backend=sandbox_backend,
+                allow_local_run=allow_local,
             )
         )
     except DevAgentError as exc:
@@ -324,22 +354,76 @@ def sandbox_doctor(
 ) -> None:
     """探测可用的沙箱后端，并如实报告限制。"""
     resolved = workspace.resolve()
-    docker_ok, docker_detail = asyncio.run(DockerSandbox.probe())
     local = LocalSandbox(resolved, run_id="doctor")
     local_info = local.info()
 
     table = Table("backend", "可用", "详情")
     table.add_row("local", "是", local_info.detail)
-    table.add_row("docker", "是" if docker_ok else "否", docker_detail)
+    for name in ("seatbelt", "docker"):
+        ok, detail = _probe_backend(name)
+        table.add_row(name, "是" if ok else "否", detail)
     console.print(table)
 
-    if not docker_ok:
+    from devagent.sandbox.backends import resolve_backend
+
+    if resolve_backend() == "local":
         console.print(
-            "\n[yellow]Docker 不可用：本次只能用 local 后端。"
-            "它防手滑，不防恶意代码（详见 README 安全模型）。[/yellow]"
+            "\n[yellow]当前只有 local 可用：它防手滑，不防恶意代码。"
+            "真实运行需要 DEVAGENT_ALLOW_LOCAL=1（详见 README 安全模型）。[/yellow]"
         )
     for warning in local_info.warnings:
         console.print(f"  · {warning}")
+
+
+@sandbox_app.command("backends")
+def sandbox_backends() -> None:
+    """列出所有沙箱后端及其验证状态（verified 只能由验证脚本写入）。"""
+    from devagent.sandbox.backends import (
+        BACKEND_ORDER,
+        LOCAL_LIMITS,
+        allow_local,
+        load_records,
+        resolve_backend,
+    )
+
+    records = load_records()
+    table = Table("backend", "可用", "已验证", "验证时间", "commit", "说明")
+    for name in BACKEND_ORDER:
+        record = records.get(name)
+        available, detail = _probe_backend(name)
+        table.add_row(
+            name,
+            "是" if available else "否",
+            "是" if (record and record.verified) else "否",
+            (record.verified_at or "-") if record else "-",
+            (record.verified_commit or "-") if record else "-",
+            (record.detail if record and record.detail else detail)[:60],
+        )
+    console.print(table)
+
+    chosen = resolve_backend()
+    console.print(f"\n默认后端：{chosen}")
+    if chosen == "local":
+        state = "已设置" if allow_local() else "未设置"
+        console.print(
+            "[yellow]当前只有 local 可用：它防手滑、不防恶意代码。"
+            f"真实运行需要 DEVAGENT_ALLOW_LOCAL=1（当前{state}）。[/yellow]"
+        )
+        for item in LOCAL_LIMITS:
+            console.print(f"  · {item}")
+    console.print("\n验证：`python scripts/verify_sandbox.py --backend <name>`")
+
+
+def _probe_backend(name: str) -> tuple[bool, str]:
+    if name == "local":
+        return True, "受限子进程 + 临时 HOME（防手滑）"
+    if name == "seatbelt":
+        from devagent.sandbox.seatbelt import SeatbeltSandbox
+
+        return asyncio.run(SeatbeltSandbox.probe())
+    if name == "docker":
+        return asyncio.run(DockerSandbox.probe())
+    return False, "未知后端"
 
 
 @sandbox_app.command("exec")
@@ -675,6 +759,69 @@ def experiences_prune(
         max_entries=max_entries, max_per_signature=max_per_signature
     )
     console.print(f"保留 {kept} 条，淘汰 {dropped} 条。")
+
+
+@app.command("doctor")
+def doctor(
+    strict_permissions: bool = typer.Option(
+        False, "--strict-permissions", help="配置文件权限过宽时直接失败"
+    ),
+) -> None:
+    """体检：密钥位置与权限、沙箱后端、语言工具链。"""
+    from devagent.config.secrets import DEFAULT_ENV_PATH, check_permissions
+    from devagent.lang.probe import probe_all
+    from devagent.lang.registry import LanguageRegistry
+    from devagent.sandbox.backends import load_records, resolve_backend
+
+    console.print("[bold]1. 密钥[/bold]")
+    target = DEFAULT_ENV_PATH.expanduser()
+    if target.is_file():
+        safe, detail = check_permissions(target)
+        style = "green" if safe else "red"
+        console.print(f"  {target}  [{style}]{detail}[/{style}]")
+        if not safe and strict_permissions:
+            console.print("  [red]权限过宽：请 chmod 600 后重试[/red]")
+            raise typer.Exit(code=2)
+    else:
+        console.print(f"  {target} 不存在（可以用环境变量代替）")
+    has_key = bool(os.environ.get("DEVAGENT_LLM_API_KEY"))
+    console.print(f"  DEVAGENT_LLM_API_KEY：{'已设置' if has_key else '未设置'}")
+    local_env = Path(".env")
+    if local_env.is_file():
+        suspicious = [
+            line.split("=", 1)[0]
+            for line in local_env.read_text(encoding="utf-8").splitlines()
+            if "=" in line
+            and any(
+                token in line.split("=", 1)[0].upper()
+                for token in ("KEY", "TOKEN", "SECRET", "PASSWORD")
+            )
+        ]
+        if suspicious:
+            console.print(
+                f"  [red]项目目录的 .env 里有疑似密钥：{suspicious}。"
+                "它落在 agent 的工作区内，请移到 ~/.config/devagent/env[/red]"
+            )
+        else:
+            console.print("  项目目录的 .env 只含非密钥变量（PATH 等），可以保留")
+
+    console.print("\n[bold]2. 沙箱后端[/bold]")
+    chosen = resolve_backend()
+    records = load_records()
+    for name in ("seatbelt", "docker", "local"):
+        ok, detail = _probe_backend(name)
+        record = records.get(name)
+        mark = "已验证" if (record and record.verified) else "未验证"
+        console.print(f"  {name:<9} 可用={'是' if ok else '否':<2} {mark:<6} {detail[:60]}")
+    console.print(f"  默认后端：{chosen}")
+
+    console.print("\n[bold]3. 语言工具链[/bold]")
+    statuses = asyncio.run(probe_all(LanguageRegistry.load().all()))
+    ready = [item.id for item in statuses if item.ready]
+    missing = {item.id: item.missing for item in statuses if not item.ready}
+    console.print(f"  就绪 {len(ready)}/{len(statuses)}：{', '.join(sorted(ready))}")
+    if missing:
+        console.print(f"  [yellow]缺失：{missing}[/yellow]")
 
 
 def main() -> None:

@@ -27,6 +27,11 @@ from devagent.llm.pricing import Pricing, load_prices
 from devagent.llm.replay import ReplayProvider
 from devagent.llm.structured import LLMClient
 from devagent.roles.registry import RoleRegistry
+from devagent.sandbox.backends import (
+    LOCAL_RISK_NOTICE,
+    allow_local,
+    resolve_backend,
+)
 from devagent.sandbox.base import Sandbox
 from devagent.sandbox.local import LocalSandbox
 from devagent.sandbox.policy import PolicyEngine, PolicyHookAdapter
@@ -112,12 +117,42 @@ def detect_language(workspace: Path, lang_dir: Path = DEFAULT_LANG_DIR) -> Langu
     return LanguageRegistry.load(lang_dir).detect(workspace)
 
 
+def create_sandbox(
+    workspace: Path, *, run_id: str, backend: str | None = None
+) -> Sandbox:
+    """按注册表创建沙箱。默认选"已验证的最强后端"。"""
+    chosen = resolve_backend(backend)
+    if chosen == "seatbelt":
+        from devagent.sandbox.seatbelt import SeatbeltSandbox
+
+        sandbox: Sandbox = SeatbeltSandbox(workspace, run_id=run_id)
+        return sandbox
+    if chosen == "docker":
+        from devagent.sandbox.docker import DockerSandbox
+
+        return DockerSandbox(workspace, run_id=run_id)
+    if chosen != "local":
+        raise ConfigError(f"未知沙箱后端: {chosen}（可选 seatbelt / docker / local）")
+    return LocalSandbox(workspace, run_id=run_id)
+
+
 def _prepare_services(
-    store: StateStore, *, interactive: bool
+    store: StateStore,
+    *,
+    interactive: bool,
+    backend: str | None = None,
+    allow_local_run: bool = False,
 ) -> tuple[Sandbox | None, PolicyHookAdapter | None, LanguageConfig | None]:
     language = detect_language(store.workspace)
     policy = PolicyEngine.load().as_hook(interactive=interactive)
-    sandbox: Sandbox | None = LocalSandbox(store.workspace, run_id=store.run_id)
+    chosen = resolve_backend(backend)
+
+    if chosen == "local" and not (allow_local_run or allow_local()):
+        # 默认拒绝：local 只防手滑，不能拿它跑不可信代码。
+        # 需要显式 DEVAGENT_ALLOW_LOCAL=1（评测与开发脚本在代码里显式传 allow_local_run）。
+        raise ConfigError(LOCAL_RISK_NOTICE)
+
+    sandbox: Sandbox | None = create_sandbox(store.workspace, run_id=store.run_id, backend=chosen)
     return sandbox, policy, language
 
 
@@ -165,6 +200,8 @@ async def create_run(
     asker: object | None = None,
     run_id: str | None = None,
     task: TaskSpec | None = None,
+    sandbox_backend: str | None = None,
+    allow_local_run: bool = False,
 ) -> tuple[RunContext, RunState]:
     run_id = run_id or generate_run_id()
     store = StateStore(runs_root, run_id)
@@ -187,7 +224,12 @@ async def create_run(
     policy: PolicyHookAdapter | None = None
     language: LanguageConfig | None = None
     if mode is not RunMode.DRY_RUN:
-        sandbox, policy, language = _prepare_services(store, interactive=interactive)
+        sandbox, policy, language = _prepare_services(
+            store,
+            interactive=interactive,
+            backend=sandbox_backend,
+            allow_local_run=allow_local_run,
+        )
         state.language = language.id if language else None
 
     ctx = _build_context(
@@ -226,6 +268,8 @@ async def resume_run(
     interactive: bool = False,
     asker: object | None = None,
     force: bool = False,
+    sandbox_backend: str | None = None,
+    allow_local_run: bool = False,
 ) -> tuple[RunContext, RunState]:
     store = StateStore(runs_root, run_id)
     state = store.load()
@@ -245,7 +289,12 @@ async def resume_run(
     policy: PolicyHookAdapter | None = None
     language: LanguageConfig | None = None
     if state.mode is not RunMode.DRY_RUN:
-        sandbox, policy, language = _prepare_services(store, interactive=interactive)
+        sandbox, policy, language = _prepare_services(
+            store,
+            interactive=interactive,
+            backend=sandbox_backend,
+            allow_local_run=allow_local_run,
+        )
 
     ctx = _build_context(
         store=store,

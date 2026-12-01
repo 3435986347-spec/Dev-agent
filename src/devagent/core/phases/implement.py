@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import json
+
 from devagent.core.context import RunContext
 from devagent.core.phases.common import (
     apply_patch_plan,
@@ -58,6 +60,7 @@ class ImplementPhase:
             f"## 规格\n\n{self.ctx.read_artifact('spec.md')}\n\n"
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
+            f"{self._review_block()}"
             f"## 相关文件现状\n\n{file_excerpts(self.ctx, task.files)}\n\n"
             f"{language_pitfalls(self.ctx)}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
@@ -124,6 +127,31 @@ class ImplementPhase:
                 reason=f"还有 {len(pending)} 个任务未完成: {[t.id for t in pending]}",
             )
         return GuardResult(ok=True)
+
+    def _review_block(self) -> str:
+        """把上一轮审查的 blocker 摆到 coder 面前。
+
+        为什么必须有：审查判 fail 会把任务重开，但如果 coder 看不到"为什么被重开"，
+        它只会把同一份实现再做一遍——实测因此连续 7 轮原地打转。
+        `review_findings.md` 早就写了，只是从来没人读。
+        """
+        raw = self.ctx.read_artifact("review.json")
+        if not raw:
+            return ""
+        try:
+            verdict = json.loads(raw).get("verdict")
+        except json.JSONDecodeError:
+            return ""
+        if verdict != "fail":
+            return ""
+        findings = self.ctx.read_artifact("review_findings.md")
+        if not findings:
+            return ""
+        return (
+            "## 上一轮审查意见（本次必须处理）\n\n"
+            f"{findings[:4000]}\n\n"
+            "审查判 fail 才会把任务重开。**先解决上面这些问题**，再谈别的改动。\n\n"
+        )
 
     async def _ensure_git(self, state: RunState, step: int) -> None:
         """第一次实现前初始化仓库：没有 git，后面的"小步提交"和回滚都无从谈起。"""

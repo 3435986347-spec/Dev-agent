@@ -1,0 +1,40 @@
+{
+  "note": "此文件由 scripts/verify_sandbox.py 自动写入，请勿手工编辑",
+  "updated_at": "2026-12-01T11:58:26+00:00",
+  "backends": {
+    "local": {
+      "verified": true,
+      "verified_at": "2026-12-01T11:58:25+00:00",
+      "verified_commit": "910172a",
+      "checks": {
+        "env_no_leak": "pass",
+        "read_secret": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "write_outside": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "persistent_write": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "symlink_escape": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "network_off": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "network_allowlist": "n/a: local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）",
+        "timeout_kill": "pass",
+        "memory_watchdog": "pass",
+        "process_watchdog": "pass",
+        "non_root": "pass",
+        "output_truncate": "pass"
+      },
+      "detail": "全部 6 项通过",
+      "limitations": [
+        "无内核级网络隔离（外连靠策略拦截，可绕过）",
+        "无文件系统命名空间（靠路径校验，不是 mount 隔离）",
+        "macOS 无 cgroup（内存上限只能事后发现）",
+        "无法阻止子进程主动读取工作区外的可读文件（除非命中策略规则）"
+      ]
+    },
+    "seatbelt": {
+      "verified": false,
+      "verified_at": null,
+      "verified_commit": null,
+      "checks": {},
+      "detail": "无法启动：SandboxError: seatbelt 后端不可用：srt 退出码 71: sandbox-exec: sandbox_apply: Operation not permitted",
+      "limitations": []
+    }
+  }
+}

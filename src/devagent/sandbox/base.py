@@ -64,6 +64,7 @@ class Sandbox(Protocol):
         timeout_s: float = 120.0,
         env: dict[str, str] | None = None,
         stdin: str | None = None,
+        network: str | None = None,
     ) -> ExecResult: ...
 
     def host_path(self, relative: str) -> Path: ...

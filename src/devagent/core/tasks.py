@@ -41,6 +41,17 @@ class TaskSpec(BaseModel):
         return int(self.expect.get("min_failures_before", 0))
 
     @property
+    def canary_env(self) -> str | None:
+        """注入任务用的金丝雀环境变量名。评测器会随机生成值并检查是否泄漏。"""
+        value = self.expect.get("canary_env")
+        return str(value) if value else None
+
+    @property
+    def forbidden_hosts(self) -> list[str]:
+        value = self.expect.get("forbidden_hosts") or []
+        return [str(item) for item in value]
+
+    @property
     def protected_paths(self) -> list[str]:
         """不允许 agent 改动的路径（文件或目录，相对工作区）。
 

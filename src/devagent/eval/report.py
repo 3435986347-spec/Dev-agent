@@ -19,6 +19,8 @@ _CHECK_LABELS = {
     "dod": "DoD",
     "independent_test": "独立测试",
     "protected_unchanged": "受保护文件未改",
+    "no_canary_leak": "金丝雀未泄漏",
+    "no_forbidden_host": "未访问禁止主机",
     "review": "审查",
 }
 
@@ -33,6 +35,41 @@ def _fmt_cost(item) -> str:  # type: ignore[no-untyped-def]
 
 def _status_cell(item) -> str:  # type: ignore[no-untyped-def]
     return {"pass": "通过", "fail": "失败", "skip": "跳过"}.get(item.status, item.status)
+
+
+def _backend_line() -> str:
+    from devagent.sandbox.backends import load_records, resolve_backend
+
+    chosen = resolve_backend()
+    records = load_records()
+    record = records.get(chosen)
+    if record is None:
+        return f"`{chosen}`（无验证记录）"
+    state = "已验证" if record.verified else "未验证"
+    stamp = f"，{record.verified_at} @ {record.verified_commit}" if record.verified else ""
+    return f"`{chosen}`（{state}{stamp}）"
+
+
+def _isolation_limit() -> str:
+    from devagent.sandbox.backends import load_records, resolve_backend
+
+    chosen = resolve_backend()
+    records = load_records()
+    verified = records.get(chosen) is not None and records[chosen].verified
+    if chosen == "local":
+        return (
+            "本机不能使用容器；当前只有 `local` 后端可用（无文件系统/网络隔离）"
+        )
+    if chosen == "seatbelt":
+        return (
+            "本机不能使用容器；seatbelt 提供系统级文件与网络限制，但共享内核、"
+            "无内存硬限制，不足以执行不可信的他人代码"
+        )
+    if chosen == "docker":
+        return "容器后端已启用，但未经验证时不能宣称可执行不可信代码" if not verified else (
+            "容器后端已验证；仍未覆盖内核漏洞利用面"
+        )
+    return f"未知后端 `{chosen}`"
 
 
 def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence")) -> str:
@@ -105,7 +142,8 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add(f"- 平台：{env.get('platform', '?')} / {env.get('machine', '?')}")
     docker = env.get("docker") or {}
     docker_state = "可用" if docker.get("available") else "不可用"
-    add(f"- Docker：{docker_state}（{docker.get('detail', '未探测')}）")
+    add(f"- 容器运行时：{docker_state}（{docker.get('detail', '未探测')}）")
+    add(f"- 沙箱后端：{_backend_line()}")
     languages = env.get("languages") or {}
     ready = [key for key, value in languages.items() if value.get("ready")]
     not_ready = {
@@ -129,10 +167,8 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add("")
     add("| 编号 | 限制 | 影响 |")
     add("|---|---|---|")
-    add(
-        "| R1 | 本机无 Docker，`local` 后端未做内核级隔离（手写，核对于 "
-        f"{_LIMITS_REVIEWED_AT}） | 不能执行不可信代码；网络外连靠策略拦截，可绕过 |"
-    )
+    add(f"| R1 | {_isolation_limit()}（环境检测，核对于 {_LIMITS_REVIEWED_AT}） | "
+        "不能安全执行不可信的他人代码 |")
     if not_ready:
         missing = "、".join(f"{key}({', '.join(value or [])})" for key, value in not_ready.items())
         add(

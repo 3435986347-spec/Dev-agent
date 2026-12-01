@@ -177,6 +177,7 @@ class DockerSandbox:
         timeout_s: float = 120.0,
         env: dict[str, str] | None = None,
         stdin: str | None = None,
+        network: str | None = None,
     ) -> ExecResult:
         if not self._started:
             await self.start()

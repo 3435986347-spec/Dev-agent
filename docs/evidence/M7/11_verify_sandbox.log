@@ -1,0 +1,25 @@
+# 2026-12-01 19:58:19 | commit: 910172a
+$ uv run python scripts/verify_sandbox.py --backend local
+2026-12-01 19:58:23 [warning  ] watchdog_kill                  pid=90280 reason='memory 563MB > 512MB'
+2026-12-01 19:58:24 [warning  ] watchdog_kill                  pid=90314 reason='processes 151 > 100'
+
+后端：local
+------------------------------------------------------------------------
+PASS  env_no_leak        父进程环境变量未被子进程继承
+ n/a  read_secret        local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+ n/a  write_outside      local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+ n/a  persistent_write   local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+ n/a  symlink_escape     local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+ n/a  network_off        local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+ n/a  network_allowlist  local 后端不提供文件系统/网络隔离（设计如此，见 README 安全模型）
+PASS  timeout_kill       exit=-15，无残留进程
+PASS  memory_watchdog    看门狗式终止（watchdog:memory 563MB > 512MB）
+PASS  process_watchdog   看门狗式终止（watchdog:processes 151 > 100），无残留
+PASS  non_root           非 root（uid=502）
+PASS  output_truncate    输出被截断到 12019 字符
+------------------------------------------------------------------------
+结论：全部通过，已写入验证记录
+耗时：4.6s
+
+$ uv run python scripts/verify_sandbox.py --backend seatbelt
+后端 seatbelt 无法启动：SandboxError: seatbelt 后端不可用：srt 退出码 71: sandbox-exec: sandbox_apply: Operation not permitted

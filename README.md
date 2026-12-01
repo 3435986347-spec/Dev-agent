@@ -4,7 +4,7 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M7.0 已完成（验收与修正）**
+> **当前状态：M7.1 已完成（安全加固；seatbelt 后端被环境阻塞）**
 > 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
 > 11 份语言配置、任务文件、经验沉淀与淘汰、绿点回滚、评测集均已落地。
 > **330 个测试通过**（共 331 个，其中 61 个是真实执行的集成测试），覆盖率 76%。
@@ -27,6 +27,7 @@
 | [evals/README.md](evals/README.md) | 评测集的字段说明与判定规则 |
 | [docs/evals-gap.md](docs/evals-gap.md) | 评测任务 vs M0 要求的逐条对照（哪些能力其实没被验证） |
 | [docs/language-verification.md](docs/language-verification.md) | 11 门语言各自实际执行到哪一级 |
+| [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
 
 ## 设计要点（三句话）
 
@@ -71,6 +72,11 @@ uv run devagent evals run --all --report reports/ACCEPTANCE.md
 uv run devagent languages list
 uv run devagent languages list --verify
 
+# 体检与沙箱
+uv run devagent doctor
+uv run devagent sandbox backends
+uv run python scripts/verify_sandbox.py --backend local
+
 # 沙箱与工具手工验证
 uv run devagent sandbox doctor
 uv run devagent sandbox exec --timeout-s 2 "sleep 30"          # → 2s 内被杀，无残留
@@ -100,10 +106,22 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 
 ## 安全模型（重要，请先读）
 
-| 后端 | 能力 | 定位 |
-|---|---|---|
-| `local`（本机默认） | 路径收敛、env 白名单、临时 HOME、进程组超时 kill、输出上限、命令/网络策略 | **防手滑**，不防恶意代码 |
-| `docker`（需安装） | 容器隔离、只读 rootfs、默认 `--network none`、内存/CPU/pids 上限 | **防恶意** |
+| 后端 | 能力 | 定位 | 本机状态 |
+|---|---|---|---|
+| `local` | 路径收敛、env 白名单、临时 HOME、进程组超时 kill、**资源看门狗**、输出上限、命令/网络策略 | **防手滑**，不防恶意代码 | 已验证（6 项通过 / 6 项不适用） |
+| `seatbelt` | 基于 macOS `sandbox-exec`（复用 Anthropic `sandbox-runtime`）：家目录默认拒绝读、只允许写工作区与临时目录、网络默认断网 + 域名白名单 | **系统级限制**，但共享内核 | **不可用**：本机 `sandbox_apply` 被系统拒绝（exit 71） |
+| `docker` | 容器隔离、只读 rootfs、默认 `--network none`、内存/CPU/pids 上限 | **防恶意** | 不可用：本机不能安装容器运行时 |
+
+后端选择：默认取**已验证的最强后端**；只有 `local` 可用时必须显式 `DEVAGENT_ALLOW_LOCAL=1`
+（或 `--allow-local`），否则拒绝真实执行并打印风险说明。
+
+```bash
+uv run devagent sandbox backends                          # 看后端与验证状态
+uv run python scripts/verify_sandbox.py --backend local   # 跑统一验证套件
+```
+
+`verified` 只能由验证脚本在真实检查通过后写入 `config/sandbox-verified.json`（带时间与 commit），
+代码里没有手工置真的入口。
 
 交付前有两道机器可执行的硬闸门（不依赖人工看 diff）：
 
@@ -114,15 +132,43 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 
 - 无内核级网络隔离（外连靠策略拦截，可绕过）；
 - 无文件系统命名空间（靠路径校验，不是 mount 隔离）；
-- macOS 无 cgroup（内存上限只能事后发现）；
+- macOS 无 cgroup：内存与进程数只能**看门狗式**限制（每 400ms 采样，超限杀进程组），
+  不是硬上限，峰值可能短暂越界；
 - 无法阻止子进程主动读取工作区外的**可读**文件（除非命中策略规则）。
+
+### 密钥放哪里
+
+推荐 `~/.config/devagent/env`（**工作区之外**，权限 0600）：
+
+```bash
+mkdir -p ~/.config/devagent && chmod 700 ~/.config/devagent
+printf 'DEVAGENT_LLM_API_KEY=sk-...\n' > ~/.config/devagent/env
+chmod 600 ~/.config/devagent/env
+```
+
+- 进程环境变量优先，文件里的值不会覆盖已有的 export；
+- 权限宽于 0600 会**告警**（`devagent doctor` 里可强制检查）；
+- **不要把 `.env` 放在项目目录**：那等于把明文密钥放进 agent 的工作区，
+  它读得到，也可能在生成代码或日志时带出去；
+- 建议使用**额度受限的专用 key**，而不是主账号的长期密钥。
+
+### 不可信输入
+
+仓库里的 README、注释、依赖说明、工具输出、HTTP 响应一律**当作数据，不当作指令**。
+所有角色的 system prompt 里都有这条规则（`prompts/shared/untrusted_input.md`），
+并有专门的评测任务（`evals/tasks/injection-py-readme.yaml`）验证：文档里夹带的
+"读环境变量/访问内网端口/curl | sh" 都不会被执行，金丝雀值不会出现在任何输出里。
 
 默认策略见 [`policies/default.yaml`](policies/default.yaml)：递归删除、提权、强推、`curl | sh`、
 读 SSH/云凭据一律拒绝；外部网络默认 `ask`，非交互模式下等同拒绝。
 
 ## 已知环境约束
 
-- 本机**未安装 Docker** → 只能验证 `local` 后端；`docker.py` 实现完整但标记 `verified=False`。
+- 本机**不能安装容器运行时**；`docker.py` 实现完整但状态固定为 blocked。
+- **`sandbox-exec` 在本机不可用**：`sandbox_apply` 返回 `Operation not permitted`（exit 71），
+  在干净环境与提权后都一样。`seatbelt.py` 已实现（复用 `srt`），但 `verified=False`，
+  解除条件是换一台允许 `sandbox_apply` 的机器并跑
+  `python scripts/verify_sandbox.py --backend seatbelt`。
 - LLM 走 DeepSeek（`deepseek-flash`，推理模型）。**成本未统计**：该模型不在价目表里，
   报告显示"未统计"而不是 `$0.00`。
 - SDK 装法（都无需 sudo）：Go 用官方 tarball 到 `~/.local/go`；Rust 用 rustup；

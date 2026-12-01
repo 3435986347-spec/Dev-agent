@@ -124,7 +124,13 @@ class RoleRegistry:
             return self._cache[name]
         spec = self.get(name)
         parts = [self._read(spec.prompt_file)]
-        for shared in ("shared/tool_rules.md", "shared/output_rules.md"):
+        for shared in (
+            "shared/tool_rules.md",
+            "shared/output_rules.md",
+            # 不可信输入规则对**所有**角色生效：任何角色都可能读到仓库里的 README、
+            # 依赖说明、工具输出，也都可能被其中的"指令"带偏。
+            "shared/untrusted_input.md",
+        ):
             parts.append(self._read(shared))
         prompt = "\n\n---\n\n".join(part.strip() for part in parts if part.strip())
         self._cache[name] = prompt

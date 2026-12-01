@@ -23,6 +23,8 @@ from pathlib import Path
 from devagent.sandbox.base import ExecResult, SandboxError, SandboxInfo
 from devagent.sandbox.limits import build_env, make_preexec, truncate_output
 from devagent.sandbox.pathguard import resolve_in_workspace
+from devagent.sandbox.watchdog import ResourceLimits
+from devagent.sandbox.watchdog import start as start_watchdog
 
 _SHELL = shutil.which("bash") or "/bin/sh"
 _TERM_GRACE_S = 2.0
@@ -37,11 +39,13 @@ class LocalSandbox:
         *,
         run_id: str = "local",
         temp_root: Path | None = None,
+        limits: ResourceLimits | None = None,
         default_timeout_s: float = 120.0,
     ) -> None:
         self._workspace = workspace.resolve()
         self._run_id = run_id
         self._temp_root = temp_root
+        self._limits = limits or ResourceLimits.from_env()
         self._default_timeout_s = default_timeout_s
         self._root: Path | None = None
         self._home: Path | None = None
@@ -102,6 +106,7 @@ class LocalSandbox:
         timeout_s: float | None = None,
         env: dict[str, str] | None = None,
         stdin: str | None = None,
+        network: str | None = None,
     ) -> ExecResult:
         if not self._started:
             await self.start()
@@ -114,7 +119,7 @@ class LocalSandbox:
         if not workdir.is_dir():
             raise SandboxError(f"工作目录不存在: {cwd}")
 
-        argv = [_SHELL, "-c", cmd] if isinstance(cmd, str) else list(cmd)
+        argv = self._build_argv(cmd, network)
         timeout = timeout_s or self._default_timeout_s
         child_env = build_env(home=str(self._home), tmpdir=str(self._tmp), extra=env)
 
@@ -136,6 +141,10 @@ class LocalSandbox:
         timed_out = False
         payload = stdin.encode("utf-8") if stdin is not None else None
         communication = asyncio.create_task(process.communicate(input=payload))
+        # 看门狗：macOS 没有 cgroup，只能在采样超限时杀整个进程组
+        watchdog_task, watchdog = start_watchdog(
+            process, self._limits, on_exceed=lambda: self._signal_group(process, signal.SIGKILL)
+        )
         try:
             raw_out, raw_err = await asyncio.wait_for(
                 asyncio.shield(communication), timeout=timeout
@@ -148,6 +157,8 @@ class LocalSandbox:
             except TimeoutError:
                 self._signal_group(process, signal.SIGKILL)
                 raw_out, raw_err = await communication
+        finally:
+            watchdog_task.cancel()
 
         duration_ms = int((time.perf_counter() - started) * 1000)
         stdout, cut_out = truncate_output(raw_out.decode("utf-8", errors="replace"))
@@ -160,8 +171,25 @@ class LocalSandbox:
             duration_ms=duration_ms,
             timed_out=timed_out,
             truncated=cut_out or cut_err,
-            killed_by="timeout" if timed_out else None,
+            killed_by=self._kill_reason(timed_out, watchdog),
         )
+
+    @staticmethod
+    def _kill_reason(timed_out: bool, watchdog: object) -> str | None:
+        if timed_out:
+            return "timeout"
+        killed = getattr(watchdog, "killed", False)
+        reason = getattr(watchdog, "reason", "")
+        return f"watchdog:{reason}" if killed else None
+
+    def _build_argv(self, cmd: str | list[str], network: str | None) -> list[str]:
+        """把命令包成 argv。子类（如 Seatbelt）在这里插入外层沙箱包装。
+
+        `network` 由调用方给出语义（如 "install" / "off"），Local 后端忽略它——
+        它没有网络隔离能力，如实不做。
+        """
+        del network
+        return [_SHELL, "-c", cmd] if isinstance(cmd, str) else list(cmd)
 
     @staticmethod
     def _signal_group(process: asyncio.subprocess.Process, sig: int) -> None:

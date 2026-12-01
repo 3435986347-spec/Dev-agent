@@ -1,0 +1,19 @@
+# 2026-12-01 19:58:11 | commit: 910172a
+# seatbelt 可用性排查（本机 macOS 27.2.1 / arm64）
+
+$ sw_vers
+ProductName:		macOS
+ProductVersion:		27.2.1
+BuildVersion:		26B131
+
+$ sandbox-exec -p '(version 1)(allow default)' /bin/echo hi
+sandbox-exec: sandbox_apply: Operation not permitted
+exit=71
+
+$ env -i PATH=/usr/bin:/bin sandbox-exec -p ... /bin/echo hi
+sandbox-exec: sandbox_apply: Operation not permitted
+exit=71
+
+$ srt --settings <minimal> /bin/echo hello
+sandbox-exec: sandbox_apply: Operation not permitted
+exit=71
