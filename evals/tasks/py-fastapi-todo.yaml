@@ -1,0 +1,13 @@
+id: py-fastapi-todo
+requirement: |
+  做一个待办事项 Web 应用：FastAPI 提供 /items 的增删查改（内存存储即可），
+  一个静态页面能列出、添加、勾选完成。
+  必须有 pytest 测试（至少 5 个用例）和 README（含安装/运行/测试三节）。
+language: python
+
+expect:
+  test_command: "uv run --no-sync pytest -q"
+
+notes: |
+  唯一带 HTTP 面的任务，验证"Web 应用"这条最常被问到的路径。
+  注意 TestClient 需要 httpx——这条坑已写进 languages/python.yaml 的 pitfalls。

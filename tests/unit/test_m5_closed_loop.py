@@ -288,3 +288,39 @@ async def test_deliver_blocks_when_review_failed(tmp_path: Path) -> None:
 
     assert not guard.ok
     assert "审查未通过" in guard.reason
+
+
+# --------------------------------------------------------------------------- #
+# 经验淘汰
+# --------------------------------------------------------------------------- #
+def test_prune_keeps_newest_per_signature(tmp_path: Path) -> None:
+    store = ExperienceStore(tmp_path / "exp.jsonl")
+    for index in range(4):
+        item = _experience("same-sig")
+        item.id = f"id-{index}"
+        item.fix = f"修法 {index}"
+        store.append(item)
+
+    kept, dropped = store.prune(max_entries=100, max_per_signature=2)
+
+    assert (kept, dropped) == (2, 2)
+    fixes = [item.fix for item in store.all()]
+    assert fixes == ["修法 2", "修法 3"], "应保留最新的两条"
+
+
+def test_prune_caps_total_entries(tmp_path: Path) -> None:
+    store = ExperienceStore(tmp_path / "exp.jsonl")
+    for index in range(5):
+        item = _experience(f"sig-{index}")
+        item.id = f"id-{index}"
+        store.append(item)
+
+    kept, dropped = store.prune(max_entries=3, max_per_signature=2)
+
+    assert (kept, dropped) == (3, 2)
+
+
+def test_prune_on_empty_store_is_noop(tmp_path: Path) -> None:
+    store = ExperienceStore(tmp_path / "exp.jsonl")
+    assert store.prune() == (0, 0)
+    assert not store.path.exists()

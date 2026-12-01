@@ -317,13 +317,14 @@ def provider_from_env(
 ) -> OpenAICompatProvider:
     """从环境变量构造 Provider。
 
-    密钥读取后立即从 `os.environ` 删除，避免被子进程继承。
+    **不删除**环境变量。早期版本读一次就 pop，理由是"避免被子进程继承"，
+    但真正挡住子进程的是沙箱的环境白名单（`sandbox/limits.ENV_ALLOWLIST`），
+    pop 只带来副作用：同一进程里第二次构造 provider 就拿不到密钥了
+    （评测器串行跑多个任务，于是除第一个外全部 skip）。
     """
     resolved_key = api_key or os.environ.get("DEVAGENT_LLM_API_KEY") or os.environ.get(
         "OPENAI_API_KEY", ""
     )
-    for var in ("DEVAGENT_LLM_API_KEY", "OPENAI_API_KEY"):
-        os.environ.pop(var, None)
 
     resolved_model = model or os.environ.get("DEVAGENT_LLM_MODEL") or "deepseek-chat"
     resolved_base = base_url or os.environ.get("DEVAGENT_LLM_BASE_URL") or DEFAULT_BASE_URL

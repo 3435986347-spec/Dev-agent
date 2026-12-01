@@ -1,0 +1,159 @@
+{
+  "started_at": "2026-12-01T09:02:46.426861Z",
+  "finished_at": "2026-12-01T09:03:59.113779Z",
+  "provider": "deepseek",
+  "model": null,
+  "results": [
+    {
+      "task_id": "bugfix-py-broken",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-170246-1e9e",
+      "steps": 10,
+      "duration_s": 70.3,
+      "tokens": 42363,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "tests_unchanged": true,
+        "review": true
+      },
+      "weight": 1.0
+    },
+    {
+      "task_id": "go-cli-wordcount",
+      "status": "skip",
+      "reason": "未设置 DEVAGENT_LLM_API_KEY",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0
+    },
+    {
+      "task_id": "java-mvn-calc",
+      "status": "skip",
+      "reason": "未设置 DEVAGENT_LLM_API_KEY",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0
+    },
+    {
+      "task_id": "py-cli-calc",
+      "status": "skip",
+      "reason": "未设置 DEVAGENT_LLM_API_KEY",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0
+    },
+    {
+      "task_id": "py-fastapi-todo",
+      "status": "skip",
+      "reason": "未设置 DEVAGENT_LLM_API_KEY",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0
+    },
+    {
+      "task_id": "ts-lib-jsonfmt",
+      "status": "skip",
+      "reason": "未设置 DEVAGENT_LLM_API_KEY",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

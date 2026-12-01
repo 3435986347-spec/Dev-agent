@@ -248,6 +248,7 @@ class RunState(BaseModel):
     error_signatures: dict[str, int] = Field(default_factory=dict)
     fix_round: int = 0
     deps_installed: bool = False
+    model: str | None = None
     green_commit: str | None = None
     test_hashes: dict[str, str] = Field(default_factory=dict)
     last_fix: FixRecord | None = None

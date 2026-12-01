@@ -167,6 +167,7 @@ async def create_run(
         state.notes.append(f"task:{task.id}（预置 {len(seeded)} 个文件）")
         store.save(state)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)
+    state.model = getattr(provider, "model", None)
 
     sandbox: Sandbox | None = None
     policy: PolicyHookAdapter | None = None
@@ -193,6 +194,7 @@ async def create_run(
             "requirement": requirement[:300],
             "mode": mode.value,
             "provider": provider_kind,
+            "model": state.model,
             "language": state.language,
             "sandbox": sandbox.backend if sandbox else None,
             "budget": state.budget.model_dump(),

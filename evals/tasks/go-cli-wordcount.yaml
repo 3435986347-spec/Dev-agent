@@ -1,0 +1,13 @@
+id: go-cli-wordcount
+requirement: |
+  用 Go 写一个命令行工具 wc：读取一个文本文件，输出行数、词数、字符数；
+  支持 -l / -w / -c 三个开关只输出对应计数，不带开关时输出三个数（空格分隔）。
+  用 go test 写至少 4 个测试用例。必须有 go.mod 和 README（安装/运行/测试三节）。
+language: go
+
+expect:
+  test_command: "go test ./..."
+
+notes: |
+  Go 的差异：没有独立测试框架，测试文件必须与被测包同目录且以 _test.go 结尾；
+  未使用的 import/变量是编译错误。这条已写进 languages/go.yaml 的 pitfalls。

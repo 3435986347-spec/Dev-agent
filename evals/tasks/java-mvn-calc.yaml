@@ -1,0 +1,13 @@
+id: java-mvn-calc
+requirement: |
+  用 Java 17 写一个类 com.example.calc.Calc，提供静态方法 add/sub/mul/div（int），
+  div 除零时抛 ArithmeticException。用 JUnit 5 写至少 4 个测试。
+  必须有 pom.xml（含 junit-jupiter 与 surefire 3.x）和 README（安装/运行/测试三节）。
+language: java
+
+expect:
+  test_command: "mvn -q -B test"
+
+notes: |
+  Maven 生态的关键点：JUnit 5 必须配 surefire 3.x，否则测试会被静默跳过（表现为 0 个测试却"成功"）。
+  这条已写进 languages/java.yaml 的 pitfalls。

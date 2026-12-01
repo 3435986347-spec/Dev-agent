@@ -559,6 +559,124 @@ def review_command(
     raise typer.Exit(code=0 if verdict != "fail" else 2)
 
 
+# --------------------------------------------------------------------------- #
+# 评测
+# --------------------------------------------------------------------------- #
+evals_app = typer.Typer(help="评测集：批量跑任务并出验收报告")
+app.add_typer(evals_app, name="evals")
+
+
+@evals_app.command("list")
+def evals_list(tasks_dir: Path = typer.Option(Path("evals/tasks"), "--dir")) -> None:
+    """列出可用的评测任务。"""
+    from devagent.core.tasks import load_task
+
+    paths = sorted(tasks_dir.glob("*.yaml"))
+    if not paths:
+        console.print(f"[red]没有任务文件：{tasks_dir}[/red]")
+        raise typer.Exit(code=1)
+    table = Table("任务", "语言", "预置文件", "测试命令")
+    for path in paths:
+        spec = load_task(path)
+        table.add_row(
+            spec.id, spec.language or "-", str(len(spec.workspace)), spec.test_command or "-"
+        )
+    console.print(table)
+
+
+@evals_app.command("run")
+def evals_run(
+    all_tasks: bool = typer.Option(False, "--all", help="跑全部任务"),
+    task: list[str] = typer.Option([], "--task", help="只跑指定任务（可重复）"),
+    report: Path = typer.Option(Path("reports/ACCEPTANCE.md"), "--report"),
+    provider: str = typer.Option("deepseek", "--provider"),
+    max_steps: int = typer.Option(60, "--max-steps"),
+    budget_cost: float = typer.Option(1.5, "--budget-cost"),
+    timeout_s: float = typer.Option(1500.0, "--task-timeout"),
+) -> None:
+    """串行跑评测任务，结果写 evals/results/ 并生成验收报告。"""
+    from devagent.eval.report import write_report
+    from devagent.eval.runner import EvalRunner
+
+    if not all_tasks and not task:
+        console.print("[red]要么 --all，要么用 --task 指定任务[/red]")
+        raise typer.Exit(code=1)
+
+    runner = EvalRunner(
+        provider=provider,
+        max_steps=max_steps,
+        budget_cost=budget_cost,
+        task_timeout_s=timeout_s,
+    )
+    only = list(task) if task else None
+    summary = asyncio.run(runner.run_all(only=only))
+
+    table = Table("任务", "状态", "步数", "耗时", "tokens", "说明")
+    for item in summary.results:
+        marks = {
+            "pass": "[green]通过[/green]",
+            "fail": "[red]失败[/red]",
+            "skip": "[yellow]跳过[/yellow]",
+        }
+        mark = marks[item.status]
+        table.add_row(
+            item.task_id, mark, str(item.steps), f"{item.duration_s:.0f}s",
+            f"{item.tokens:,}", item.reason[:60],
+        )
+    console.print(table)
+    console.print(
+        f"\n通过 {summary.pass_count} / 失败 {summary.fail_count} / 跳过 {summary.skip_count}"
+        f"　通过率 {summary.pass_rate:.0%}　加权得分 {summary.weighted_score:.2f}"
+    )
+
+    path = write_report(summary, report)
+    console.print(f"报告：{path}")
+    raise typer.Exit(code=0 if summary.fail_count == 0 else 2)
+
+
+# --------------------------------------------------------------------------- #
+# 经验库
+# --------------------------------------------------------------------------- #
+exp_app = typer.Typer(help="经验沉淀库")
+app.add_typer(exp_app, name="experiences")
+
+
+@exp_app.command("list")
+def experiences_list(limit: int = typer.Option(10, "--limit")) -> None:
+    """查看最近的经验。"""
+    from devagent.core.experiences import ExperienceStore
+
+    items = ExperienceStore().all()
+    if not items:
+        console.print("经验库为空（还没有被验证过的修复）。")
+        return
+    table = Table("时间", "语言", "签名", "根因", "验证依据")
+    for item in items[-limit:]:
+        table.add_row(
+            item.ts.strftime("%m-%d %H:%M"),
+            item.language or "-",
+            item.signature[:40],
+            item.root_cause[:50],
+            item.verified_by[:30],
+        )
+    console.print(table)
+    console.print(f"共 {len(items)} 条。")
+
+
+@exp_app.command("prune")
+def experiences_prune(
+    max_entries: int = typer.Option(200, "--max-entries"),
+    max_per_signature: int = typer.Option(2, "--per-signature"),
+) -> None:
+    """淘汰过期经验（同签名只留最新几条，总量封顶）。"""
+    from devagent.core.experiences import ExperienceStore
+
+    kept, dropped = ExperienceStore().prune(
+        max_entries=max_entries, max_per_signature=max_per_signature
+    )
+    console.print(f"保留 {kept} 条，淘汰 {dropped} 条。")
+
+
 def main() -> None:
     app()
 

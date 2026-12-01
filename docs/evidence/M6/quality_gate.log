@@ -1,0 +1,12 @@
+# 2026-12-01 17:33:42 | commit: 9c77b3d
+$ uv run ruff check src tests
+All checks passed!
+$ uv run mypy src/devagent
+Success: no issues found in 65 source files
+$ uv run pytest tests -q --cov
+src/devagent/tools/testrunner.py           89     20     36      6    71%
+-------------------------------------------------------------------------
+TOTAL                                    4782   1049   1136    203    75%
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_sandbox_docker.py:30: Docker 不可用：docker 命令不存在（安装 Docker Desktop 后可用）
+307 passed, 1 skipped in 97.20s (0:01:37)

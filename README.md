@@ -4,13 +4,14 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M5 已完成（修复与审查闭环）**
+> **当前状态：M6 已完成（评测集与验收报告）——六个里程碑全部收口**
 > 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
-> 11 份语言配置、任务文件、经验沉淀、绿点回滚均已落地。
-> **289 个测试通过**（含 48 个真实执行的集成测试），覆盖率 77%。
+> 11 份语言配置、任务文件、经验沉淀与淘汰、绿点回滚、评测集均已落地。
+> **307 个测试通过**（含 51 个真实执行的集成测试），覆盖率 75%。
 >
-> 已用 DeepSeek 真实跑通五个任务：Python CLI 计算器、FastAPI 待办 Web 应用、TypeScript 库、
-> Java Maven 项目、**预置 3 个缺陷的 bugfix 仓库**（修复后测试全绿且 `tests/` 零改动）。
+> **评测结果：6 个任务覆盖 5 门语言，6/6 通过，加权得分 1.00**
+> （python ×3 / typescript / java / go，含 FastAPI Web 应用与预置 3 缺陷的修复任务）。
+> 详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md)。
 
 ## 现在能看什么
 
@@ -20,6 +21,8 @@
 | [ASSUMPTIONS.md](ASSUMPTIONS.md) | 已做假设 + 环境探测记录（含本机 Docker/密钥/工具链的真实情况） |
 | [docs/MILESTONES.md](docs/MILESTONES.md) | M0–M6 每个里程碑的验收命令、实测结果与偏差记录 |
 | [docs/evidence/](docs/evidence/) | 每个里程碑的原始验收输出（命令 + stdout + 退出码） |
+| [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md) | 评测结果、已知限制、后续路线图 |
+| [evals/README.md](evals/README.md) | 评测集的字段说明与判定规则 |
 
 ## 设计要点（三句话）
 
@@ -51,6 +54,10 @@ uv run devagent run --task evals/tasks/bugfix-py-broken.yaml \
   --provider deepseek --no-dry-run --max-steps 50
 uv run devagent review <run_id>        # 查看审查结论（读 review.json）
 tail -2 memory/experiences.jsonl       # 经验沉淀
+
+# 评测集：6 个任务，串行跑完出验收报告
+uv run devagent evals list
+uv run devagent evals run --all --report reports/ACCEPTANCE.md
 
 # 语言配置：列出 11 门语言并探测本机工具链
 uv run devagent languages list
@@ -107,4 +114,11 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 
 ## 路线图
 
-M1 内核 ✅ → M2 工具与沙箱 ✅ → M3 Python 端到端 → M4 多语言 → M5 修复与审查闭环 → M6 评测与验收报告。
+M1 内核 ✅ → M2 工具与沙箱 ✅ → M3 Python 端到端 ✅ → M4 多语言 ✅ → M5 修复与审查闭环 ✅ → M6 评测与验收报告 ✅
+
+后续方向（详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md) 第 5 节）：
+
+1. **Docker 后端实跑** —— 从"防手滑"到"防恶意"的唯一路径
+2. **并发评测 + 端口池** —— 把 21 分钟压到 10 分钟以内
+3. **成本核算** —— 补模型价目，让预算控制不止有 token 维度
+4. **embedding 记忆** —— 当前经验检索只支持签名精确匹配，跨语言迁移为零

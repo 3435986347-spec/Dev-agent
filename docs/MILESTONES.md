@@ -418,27 +418,69 @@ uv run pytest tests/integration/test_fix_rollback.py -q
 
 ---
 
-## M6 · 评测集与验收报告
+## M6 · 评测集与验收报告 — ✅ 已完成
 
-**范围**
-- 6 个评测任务（见 ARCHITECTURE §15.2）
-- `evals/runner.py`：串行执行、端口池、三态结果、指标汇总
-- `reports/ACCEPTANCE.md`：评测结果、已知限制、后续路线图
+**实际范围**
+- `evals/tasks/*.yaml` **6 个任务**，覆盖 5 门语言（python ×3 / typescript / java / go）
+- `src/devagent/eval/runner.py`：串行执行、三态结果、独立复核、指标汇总
+- `src/devagent/eval/report.py`：从 `latest.json` 渲染 `reports/ACCEPTANCE.md`
+- CLI：`evals list` / `evals run`、`experiences list` / `experiences prune`
+- 经验淘汰（补 M5 的 R13 缺口）
 
-**验收命令**
+**验收命令（实测通过的原文）**
 
 ```bash
 cd "/Users/mingzhang.huang/developer/coding agent"
+set -a; source .env; set +a
 
+uv run devagent evals list
 uv run devagent evals run --all --report reports/ACCEPTANCE.md
 cat reports/ACCEPTANCE.md
 ```
 
+**实测结果（2026-12-01，证据见 `docs/evidence/M6/`）**
+
+| 任务 | 状态 | 步数 | 耗时 | tokens |
+|---|---|---|---|---|
+| `bugfix-py-broken` | 通过 | 29 | 156s | 130,256 |
+| `go-cli-wordcount` | 通过 | 26 | 466s | 220,629 |
+| `java-mvn-calc` | 通过 | 15 | 130s | 75,046 |
+| `py-cli-calc` | 通过 | 14 | 170s | 93,530 |
+| `py-fastapi-todo` | 通过 | 17 | 166s | 96,084 |
+| `ts-lib-jsonfmt` | 通过 | 16 | 193s | 80,420 |
+
+- **通过 6 / 失败 0 / 跳过 0，通过率 100%，加权得分 1.00**，总 695,965 tokens，总耗时 21 分 22 秒。
+- 每个任务都通过了五项检查：未超时、阶段完成、DoD、**评测器独立重跑测试**、审查非 fail；
+  `bugfix-py-broken` 额外通过"预置测试未被改动"。
+- 全量质量门：**307 passed / 1 skipped**，ruff、mypy 零告警，覆盖率 75%。
+
 **通过标准**
-- 6 个任务全部有结果（`pass` / `fail` / `skip(原因)`），skip 必须写原因
-- 至少 4 个 `pass`（含 `py-fastapi-todo`、`bugfix-py-broken`）
-- 报告含：通过率、每任务步数/耗时/token/成本、已知限制（至少含 R1 无 Docker、R9 缺工具链、R11 macOS rlimit）
-- 报告含后续路线图（Docker 化、embedding 记忆、并发评测、成本优化）
+- 6 个任务全部有结果（无遗漏、无无理由 skip）✅
+- ≥4 个 pass 且含 `py-fastapi-todo`、`bugfix-py-broken` ✅（实际 6 个全 pass）
+- 报告含通过率、逐任务步数/耗时/token/成本、已知限制（R1/R9/R11 均在内）✅
+- 报告含路线图（Docker 化、并发评测、成本核算、经验淘汰、embedding 记忆、dev_server）✅
+
+**M6 过程中发现并修掉的缺陷**
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 评测只有第 1 个任务真跑，其余 5 个全部 `skip: 未设置 DEVAGENT_LLM_API_KEY` | `provider_from_env` 读完密钥就 `os.environ.pop`，同进程第二次构造拿不到 | 不再 pop——挡住子进程的是沙箱环境白名单，不是 pop；补回归测试 |
+| 2 | 报告"模型：未知" | `RunState` 没记模型；留痕文件里模型在 `response.model` 而非 `request.model` | `state.model` 落盘；评测器回落到留痕的 `response.model` |
+| 3 | 报告时间与生成时间时区不一致 | 一个用 UTC 一个用本地 | 统一转本地时区 |
+| 4 | R13 写着"经验库只写不淘汰"，但实际已实现淘汰 | 文档滞后于代码 | 改成"需手动触发，未自动化"——如实描述剩余缺口 |
+
+**偏差记录（设计 → 实现）**
+1. **评测器放在 `src/devagent/eval/` 而不是 `evals/runner.py`**：`evals/` 不在安装包里，
+   console script 无法导入它。任务数据仍留在 `evals/tasks/`，代码进包内。
+2. **端口池未实现**：设计里提到"端口池"，但评测是串行的，且当前没有任何语言配置启用
+   `dev_server`，没有并发端口需求。写了就是死代码，等做并发评测时一起做（已进路线图）。
+3. **`--task` 单任务重跑**替代了设计里的"跑单个任务用例"脚本。
+
+**已知缺口（进路线图的都在 `reports/ACCEPTANCE.md` 第 5 节）**
+- 无 Docker：仍是"防手滑"级隔离（R1）。
+- 成本未统计：模型价目缺失（R12）。
+- 评测串行：21 分钟/轮，不适合频繁回归（R14）。
+- 经验淘汰需手动触发（R13）。
 
 ---
 

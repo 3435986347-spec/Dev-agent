@@ -1,0 +1,14 @@
+id: ts-lib-jsonfmt
+requirement: |
+  用 TypeScript 写一个纯函数库 jsonfmt：导出 formatJson(text: string): string，
+  把 JSON 字符串格式化成 2 空格缩进并以单个换行结尾；非法 JSON 抛错。
+  用 vitest 写至少 4 个测试，覆盖正常/嵌套/非法输入/已格式化输入。
+  必须有 package.json、tsconfig.json、README（安装/运行/测试三节）。
+language: typescript
+
+expect:
+  test_command: "npm test --silent"
+
+notes: |
+  Node 生态的关键差异：没有 `uv run` 那种自动同步，必须显式 npm install。
+  任务刻意做成纯函数库——M4 的经验是"让模型写带 HTTP server 的测试"会引入端口冲突等噪音。

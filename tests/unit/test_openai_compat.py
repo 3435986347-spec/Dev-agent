@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import httpx
 import pytest
 import respx
@@ -9,7 +11,7 @@ import respx
 from devagent.core.types import Usage
 from devagent.errors import AuthError, BadRequestError, TransientProviderError
 from devagent.llm.base import LLMRequest, Message, ToolSchema
-from devagent.llm.openai_compat import OpenAICompatProvider
+from devagent.llm.openai_compat import OpenAICompatProvider, provider_from_env
 from devagent.llm.pricing import ModelPrice, Pricing
 
 URL = "https://api.test/v1/chat/completions"
@@ -195,3 +197,28 @@ def test_usage_add_is_idempotent_for_zero() -> None:
     total = Usage()
     total.add(Usage())
     assert total.total_tokens == 0
+
+
+def test_provider_from_env_can_be_called_twice(monkeypatch) -> None:
+    """回归：早期实现读完就 pop，导致同进程第二次构造拿不到密钥。
+
+    评测器串行跑多个任务正是这种用法，结果除第一个外全部 skip。
+    """
+    monkeypatch.setenv("DEVAGENT_LLM_API_KEY", "sk-test-123")
+    monkeypatch.setenv("DEVAGENT_LLM_MODEL", "deepseek-flash")
+
+    first = provider_from_env()
+    assert os.environ.get("DEVAGENT_LLM_API_KEY") == "sk-test-123", "密钥不该被消费掉"
+
+    second = provider_from_env()
+    assert first is not second
+    assert os.environ.get("DEVAGENT_LLM_API_KEY") == "sk-test-123"
+
+
+def test_key_never_reaches_child_process_env(monkeypatch) -> None:
+    """密钥不进子进程靠的是环境白名单，不是 pop。"""
+    from devagent.sandbox.limits import build_env
+
+    monkeypatch.setenv("DEVAGENT_LLM_API_KEY", "sk-test-123")
+    env = build_env(home="/tmp/h", tmpdir="/tmp/t")
+    assert "DEVAGENT_LLM_API_KEY" not in env

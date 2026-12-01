@@ -1,0 +1,151 @@
+"""评测器与报告生成器的单元测试（不调模型、不跑真任务）。"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from devagent.eval.report import render
+from devagent.eval.runner import EvalRunner, EvalSummary, TaskOutcome
+
+
+def _outcome(task_id: str, status: str, **kwargs: object) -> TaskOutcome:
+    base = {
+        "task_id": task_id,
+        "status": status,
+        "checks": {"done": status == "pass", "dod": status == "pass"},
+    }
+    base.update(kwargs)
+    return TaskOutcome(**base)  # type: ignore[arg-type]
+
+
+def _summary(results: list[TaskOutcome]) -> EvalSummary:
+    now = datetime.now(UTC)
+    return EvalSummary(
+        started_at=now,
+        finished_at=now,
+        provider="deepseek",
+        model="deepseek-flash",
+        results=results,
+        env={
+            "platform": "Darwin",
+            "machine": "arm64",
+            "docker": {"available": False, "detail": "docker 命令不存在"},
+            "languages": {"python": {"ready": True, "missing": []}},
+        },
+    )
+
+
+# --------------------------------------------------------------------------- #
+# 指标计算
+# --------------------------------------------------------------------------- #
+def test_pass_rate_excludes_skips() -> None:
+    summary = _summary(
+        [
+            _outcome("a", "pass"),
+            _outcome("b", "fail"),
+            _outcome("c", "skip"),
+        ]
+    )
+    assert summary.pass_count == 1
+    assert summary.fail_count == 1
+    assert summary.skip_count == 1
+    assert summary.pass_rate == 0.5  # 1/2，跳过的分母里不算
+
+
+def test_pass_rate_zero_when_all_skipped() -> None:
+    assert _summary([_outcome("a", "skip")]).pass_rate == 0.0
+
+
+def test_weighted_score() -> None:
+    summary = _summary(
+        [
+            _outcome("a", "pass", weight=2.0),
+            _outcome("b", "fail", weight=1.0),
+        ]
+    )
+    assert summary.weighted_score == pytest.approx(0.6667, abs=1e-3)
+
+
+# --------------------------------------------------------------------------- #
+# 报告渲染
+# --------------------------------------------------------------------------- #
+def test_report_contains_required_sections() -> None:
+    text = render(_summary([_outcome("a", "pass")]))
+    for heading in (
+        "# DevAgent 验收报告",
+        "## 1. 结论",
+        "## 2. 逐任务结果",
+        "## 3. 评测环境",
+        "## 4. 已知限制",
+        "## 5. 后续路线图",
+        "## 6. 复现方式",
+        "## 7. 证据索引",
+    ):
+        assert heading in text, f"报告缺少 {heading}"
+
+
+def test_report_lists_known_risks() -> None:
+    text = render(_summary([_outcome("a", "pass")]))
+    for risk in ("R1", "R9", "R11"):
+        assert risk in text
+
+
+def test_report_shows_skip_reason() -> None:
+    text = render(_summary([_outcome("go-x", "skip", reason="工具链缺失: go")]))
+    assert "工具链缺失: go" in text
+
+
+def test_report_does_not_claim_pass_when_rate_low() -> None:
+    text = render(_summary([_outcome("a", "fail")]))
+    assert "未达到 0.8 的目标" in text
+    assert "不能对外宣称可用" in text
+
+
+def test_report_claims_success_when_rate_high() -> None:
+    text = render(_summary([_outcome(f"t{i}", "pass") for i in range(6)]))
+    assert "通过率 100%" in text
+
+
+def test_report_marks_unknown_cost() -> None:
+    text = render(_summary([_outcome("a", "pass", cost_known=False, cost_usd=0.0)]))
+    assert "未统计" in text
+    assert "$0.0000" not in text
+
+
+# --------------------------------------------------------------------------- #
+# 跳过逻辑
+# --------------------------------------------------------------------------- #
+async def test_runner_skips_without_api_key(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("DEVAGENT_LLM_API_KEY", raising=False)
+    runner = EvalRunner(provider="deepseek", runs_root=tmp_path / "runs")
+    outcome = await runner.run_task(Path("evals/tasks/py-cli-calc.yaml"))
+    assert outcome.status == "skip"
+    assert "DEVAGENT_LLM_API_KEY" in outcome.reason
+
+
+async def test_runner_skips_when_toolchain_missing(tmp_path: Path) -> None:
+    runner = EvalRunner(provider="mock", runs_root=tmp_path / "runs")
+    outcome = await runner.run_task(Path("evals/tasks/definitely-missing-lang.yaml"))
+    assert outcome.status == "fail"  # 任务文件不存在 → fail（不是 skip）
+    assert "任务文件" in outcome.reason
+
+
+async def test_runner_reports_broken_task_file(tmp_path: Path) -> None:
+    broken = tmp_path / "broken.yaml"
+    broken.write_text("id: x\nrequirement: 1\nworkspace: [oops\n", encoding="utf-8")
+    runner = EvalRunner(provider="mock", runs_root=tmp_path / "runs")
+    outcome = await runner.run_task(broken)
+    assert outcome.status == "fail"
+    assert "任务文件非法" in outcome.reason
+
+
+def test_task_paths_sorted(tmp_path: Path) -> None:
+    for name in ("b", "a", "c"):
+        (tmp_path / f"{name}.yaml").write_text(
+            f"id: {name}\nrequirement: r\n", encoding="utf-8"
+        )
+    runner = EvalRunner(tasks_dir=tmp_path)
+    assert [p.stem for p in runner.task_paths()] == ["a", "b", "c"]

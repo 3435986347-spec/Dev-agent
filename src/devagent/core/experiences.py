@@ -76,6 +76,46 @@ class ExperienceStore:
         return []
 
 
+    def prune(
+        self, *, max_entries: int = 200, max_per_signature: int = 2
+    ) -> tuple[int, int]:
+        """淘汰过期经验：每个签名只留最新几条，总量封顶。
+
+        为什么需要：经验只写不删，跑得越多噪声越大，最后"参考经验"反而把模型带偏。
+        保留策略是保守的——同签名留最新 2 条（足够看出修法是否换过），总量封顶 200 条。
+
+        返回 (保留数, 丢弃数)。
+        """
+        items = self.all()
+        if not items:
+            return 0, 0
+
+        by_signature: dict[str, list[Experience]] = {}
+        for item in items:
+            by_signature.setdefault(item.signature, []).append(item)
+
+        kept: list[Experience] = []
+        for group in by_signature.values():
+            group.sort(key=lambda exp: exp.ts)
+            kept.extend(group[-max_per_signature:])
+
+        kept.sort(key=lambda exp: exp.ts)
+        if len(kept) > max_entries:
+            kept = kept[-max_entries:]
+
+        dropped = len(items) - len(kept)
+        if dropped:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.with_suffix(".tmp")
+            tmp.write_text(
+                "\n".join(item.model_dump_json() for item in kept) + "\n",
+                encoding="utf-8",
+            )
+            tmp.replace(self.path)
+            log.info("experiences_pruned", kept=len(kept), dropped=dropped)
+        return len(kept), dropped
+
+
 def render_experiences(items: list[Experience]) -> str:
     """把经验渲染成提示词片段。空列表返回空串，不占上下文。"""
     if not items:
