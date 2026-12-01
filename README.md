@@ -4,14 +4,16 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M6 已完成（评测集与验收报告）——六个里程碑全部收口**
+> **当前状态：M7.0 已完成（验收与修正）**
 > 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
 > 11 份语言配置、任务文件、经验沉淀与淘汰、绿点回滚、评测集均已落地。
-> **307 个测试通过**（含 51 个真实执行的集成测试），覆盖率 75%。
+> **330 个测试通过**（共 331 个，其中 61 个是真实执行的集成测试），覆盖率 76%。
 >
-> **评测结果：6 个任务覆盖 5 门语言，6/6 通过，加权得分 1.00**
-> （python ×3 / typescript / java / go，含 FastAPI Web 应用与预置 3 缺陷的修复任务）。
-> 详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md)。
+> **评测结果（最近一次全量）：6 个自建小型任务，覆盖 4 门语言（python/go/java/typescript），
+> 5 通过 / 1 失败，加权 0.83。** 失败的是 `py-cli-calc`：模型自设"负数操作数"用例后 3 轮未修好。
+> 同一任务在另外三次运行里都是通过的——**单次结果波动大，稳定性要等重复运行来量化**。
+> 详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md) 与
+> [docs/evidence/M7/trace-analysis.md](docs/evidence/M7/trace-analysis.md)。
 
 ## 现在能看什么
 
@@ -23,6 +25,8 @@
 | [docs/evidence/](docs/evidence/) | 每个里程碑的原始验收输出（命令 + stdout + 退出码） |
 | [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md) | 评测结果、已知限制、后续路线图 |
 | [evals/README.md](evals/README.md) | 评测集的字段说明与判定规则 |
+| [docs/evals-gap.md](docs/evals-gap.md) | 评测任务 vs M0 要求的逐条对照（哪些能力其实没被验证） |
+| [docs/language-verification.md](docs/language-verification.md) | 11 门语言各自实际执行到哪一级 |
 
 ## 设计要点（三句话）
 
@@ -31,7 +35,7 @@
    核心代码里没有按语言名分支的判断（有单元测试守着）。加一门语言只该新增 YAML。
 3. **事实来自工作区**：模型自述不算通过，只有测试退出码、HTTP 响应、DoD 干净环境校验算数。
 
-## 现在就能跑（M3）
+## 现在就能跑
 
 ```bash
 # --all-extras 是必须的：pytest/ruff/mypy 都在 [project.optional-dependencies].dev 里，
@@ -128,8 +132,8 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
   让 rustup 找不到工具链）。代价是依赖缓存与宿主共享，工作区仍然隔离。
 - 缺 `shellcheck` / `ripgrep` → shell 的 lint 与文本检索走可选/兜底路径。
 - **测试数量取决于 PATH**：`tests/integration/test_language_templates.py` 对工具链不在 PATH 上的语言
-  会自动 skip。本机全量是 307 passed / 1 skipped；干净环境（未把 Go/Rust/.NET 加入 PATH）是
-  304 passed / 4 skipped。这不是回归，是同一套测试在不同环境下的如实表现。
+  会自动 skip。本机全量是 330 passed / 1 skipped；干净环境（未把 Go/Rust/.NET 加入 PATH）是
+  326 passed / 4 skipped。这不是回归，是同一套测试在不同环境下的如实表现。
 
 ## 路线图
 

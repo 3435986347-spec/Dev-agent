@@ -1,0 +1,218 @@
+{
+  "started_at": "2026-12-01T11:12:13.717066Z",
+  "finished_at": "2026-12-01T11:29:43.576351Z",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "results": [
+    {
+      "task_id": "bugfix-py-broken",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-191213-7432",
+      "steps": 11,
+      "duration_s": 67.3,
+      "tokens": 49893,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "protected_unchanged": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "python"
+    },
+    {
+      "task_id": "go-cli-wordcount",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-191321-983f",
+      "steps": 11,
+      "duration_s": 125.1,
+      "tokens": 64590,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "go"
+    },
+    {
+      "task_id": "java-mvn-calc",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-191532-1431",
+      "steps": 10,
+      "duration_s": 84.2,
+      "tokens": 54506,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "java"
+    },
+    {
+      "task_id": "py-cli-calc",
+      "status": "fail",
+      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过",
+      "run_id": "20261201-191658-ecab",
+      "steps": 18,
+      "duration_s": 380.2,
+      "tokens": 136235,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": false,
+        "dod": true,
+        "independent_test": false
+      },
+      "weight": 1.0,
+      "language": "python"
+    },
+    {
+      "task_id": "py-fastapi-todo",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-192320-cfed",
+      "steps": 15,
+      "duration_s": 219.5,
+      "tokens": 107161,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "python"
+    },
+    {
+      "task_id": "ts-lib-jsonfmt",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-192702-35d4",
+      "steps": 11,
+      "duration_s": 160.4,
+      "tokens": 65990,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {
+        "install": true,
+        "build": true,
+        "test": true,
+        "run": null,
+        "readme": true
+      },
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "typescript"
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

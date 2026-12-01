@@ -484,6 +484,88 @@ cat reports/ACCEPTANCE.md
 
 ---
 
+## M7.0 · 验收与修正 — ✅ 已完成（等确认后进 M7.1）
+
+**目标**：把"流水线能跑通"推进到"结论可信"。本阶段以**验证与纠错**为主，不新增功能。
+
+**实际范围**
+1. 干净复现（工作区之外的 clone，只按 README 装）
+2. 修正验收报告的口径（语言覆盖、受保护文件检查、限制条目）
+3. 评测任务 vs M0 要求逐条对照 → `docs/evals-gap.md`
+4. 11 门语言三级核实 → `docs/language-verification.md`
+5. 两个最贵任务的轨迹分析 + 优化 + 同任务复测 → `docs/evidence/M7/trace-analysis.md`
+
+**验收命令（实测通过的原文）**
+
+```bash
+# 1) 干净复现（不拷 .env，密钥只经环境变量）
+git clone <repo> /tmp/m7-clean/repo2 && cd /tmp/m7-clean/repo2
+uv sync --all-extras
+uv run pytest tests -q
+DEVAGENT_LLM_API_KEY=... uv run devagent evals run --task py-cli-calc --report /tmp/one.md
+
+# 2) 报告与语言
+uv run devagent evals run --all --report reports/ACCEPTANCE.md
+uv run devagent languages list --verify
+uv run pytest tests/integration/test_language_templates.py -v
+
+# 3) 质量门
+uv run ruff check src tests && uv run mypy src/devagent
+uv run pytest tests -q --cov
+```
+
+**实测结果（2026-12-01，证据见 `docs/evidence/M7/`）**
+
+| 检查 | 结果 |
+|---|---|
+| 干净复现（clone `03ea25b`） | `uv sync --all-extras` → **326 passed / 4 skipped**（3 门语言因不在 PATH 而 skip） |
+| 干净复现跑评测 | `py-cli-calc` **pass**，11 步 / 173s / 81,984 tokens；产物独立 `pytest` **19 passed** |
+| 全量评测 | **5 / 6 通过**，加权 0.83，478,375 tokens，17 分钟（M6 是 695,965 tokens / 21 分钟） |
+| 语言核实 | 11/11 版本检测 + 11/11 最小项目；**4/11 有端到端任务** |
+| 轨迹优化 | go 466s→141s（−70%）、bugfix 156s→67s（−58%）、ts 193s→161s、fastapi 166s→220s（变严） |
+| 质量门 | **330 passed / 1 skipped**，ruff、mypy 零告警，覆盖率 **76%** |
+
+**M7.0 发现并修掉的 13 个缺陷**
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | 干净 clone 跑不了测试 | README 写 `uv sync`，但 pytest 在 optional-dependencies 里 | README 改 `uv sync --all-extras` |
+| 2 | 只设 API key 时 401 | `--provider deepseek` 不带端点默认值，打到 api.openai.com | provider 自带 base_url/model，env 仍可覆盖 |
+| 3 | `.env.example` 的模型名不存在 | 写成 `deepseek-chat` | 改 `deepseek-flash` |
+| 4 | 探测说"就绪"、沙箱里跑不了 | probe 不检查版本命令退出码，且用宿主 env（非隔离 HOME） | 探测改用沙箱同款 env + 检查退出码 |
+| 5 | `go test` 失败只回"退出码 1" | 解析器只认 pytest 格式，Go 的 `--- FAIL` 不匹配 | 解析不出时回退到输出摘取 |
+| 6 | vitest 失败只回汇总 | 只取尾部 12 行，详情在中段 | 改为"抓失败行 + 补尾部" |
+| 7 | 6 次空错误 + 无意义重试 | git 把提示写 stdout，工具只取 stderr；无改动提交算失败 | 取 stderr 或 stdout；`nothing to commit` 视为跳过 |
+| 8 | 审查连续 3 轮同样判 fail | 审查器拿不到任何代码内容（提示词承诺了 diff，代码没给） | 传入变更文件内容 + 上一轮 blocker |
+| 9 | 审查幻觉"测试被改" | 我把"计划涉及的文件"当"变更"喂给它，它据此断定被改 | 改为 基线→HEAD 的 diff；受保护文件结论由哈希比对直接给出 |
+| 10 | 模型擅自改 `tests/` 后无法收敛 | 写入不拦，只在审查时事后发现，17 轮 fail | 写入时拒绝受保护路径（含目录下新增文件） |
+| 11 | 审查循环烧到 61 步预算耗尽 | 审查没有轮次上限 | 最多重开 3 轮，到顶收口为 BLOCKED |
+| 12 | README 缺节导致 deliver 空转 4 次 | `_ensure_readme` 只在文件不存在时生成 | 缺节时带原文重写一次 |
+| 13 | 审查把"测试覆盖不足"当 blocker | 提示词没划这条边界 | 明确覆盖不足最多 major，输入截断不判 fail |
+
+**偏差记录（设计 → 实现）**
+
+1. **全量评测结果是 5/6，不是 6/6**。`py-cli-calc` 卡在修复轮次上限：模型自己写了一条
+   `main(['sub','2','-3'])` 的用例（需求里没有要求负数），然后 3 轮都没解决 argparse
+   把 `-3` 当选项的问题。**没有调参或重跑挑选**——按实际结果写进报告，并附上该任务的
+   多轮波动数据（`trace-analysis.md` 第 6 节）。
+2. **报告口径改为"任务元数据统计语言覆盖"**：原报告写"覆盖 5 门语言"，与任务表
+   （python/go/java/typescript 四门）不符。现在由 `TaskOutcome.language` 自动统计。
+3. **"每个任务都满足测试未改动"改为条件表述**：只有声明了 `protected_paths` 的任务才有这一项。
+   机制也补上了：`bugfix-py-broken` 声明 `protected_paths: ["tests"]`，比对覆盖新增/修改/删除。
+4. **R9 改为环境派生**：工具链全就绪时该条不再出现，避免与"11/11 就绪"自相矛盾；
+   手写条目统一标注"核对于 2026-12-01"。
+5. **未做 Docker 相关的一切**：本机不可用，按补充说明改到 M7.1 的 seatbelt 方案。
+
+**已知缺口（M7.1 起处理）**
+
+- 单次运行波动大，尚未量化（M7.2 的 `--repeat N`）。
+- 没有黑盒验收测试，判定仍基于 agent 自己写的测试。
+- Spring Boot REST / TS 前端组件 / 带前端完整应用**未覆盖**（见 `docs/evals-gap.md`）。
+- `local` 后端仍是"防手滑"，M7.1 换 seatbelt。
+
+---
+
 ## 汇报模板（每个里程碑结束都用这个格式）
 
 ```

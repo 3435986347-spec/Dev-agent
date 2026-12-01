@@ -222,7 +222,24 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         add(f"| {milestone} | `{evidence_root / folder}` | {files} |")
     add("")
 
-    add("## 8. 一句话总结")
+    add("## 8. 口径说明（人工撰写）")
+    add("")
+    add(
+        "- 本报告只代表**一次**运行（模型采样有随机性）。同一任务的多次运行结果会波动，"
+        "任务稳定性需要重复运行来量化，见路线图第 2 条。"
+    )
+    add(
+        "- 通过率按「不含跳过」计算；`skip` 表示环境不满足（工具链缺失/无密钥），"
+        "既不算通过也不算失败。"
+    )
+    add(
+        "- 「语言覆盖」按任务文件里的 `language` 字段统计，与「工具链就绪数」不是一回事："
+        "就绪只说明本机能执行该语言的命令，不代表有任务覆盖。"
+    )
+    add("- 「受保护文件未改」只对声明了 `protected_paths` 的任务出现；没有预置文件的任务不适用。")
+    add("")
+
+    add("## 9. 一句话总结")
     add("")
     covered = sorted({item.language for item in summary.results if item.language})
     checked = {key for item in summary.results for key, ok in item.checks.items() if ok}
