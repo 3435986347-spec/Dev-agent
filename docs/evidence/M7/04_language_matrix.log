@@ -1,0 +1,15 @@
+# 2026-12-01 18:18:34 | commit: ded9253
+# 逐语言命令模板验证（每门语言建最小真实项目，跑 install/build/test）
+$ uv run pytest tests/integration/test_language_templates.py -v --tb=short
+tests/integration/test_language_templates.py::test_language_command_templates[c] PASSED [  9%]
+tests/integration/test_language_templates.py::test_language_command_templates[cpp] PASSED [ 18%]
+tests/integration/test_language_templates.py::test_language_command_templates[csharp] PASSED [ 27%]
+tests/integration/test_language_templates.py::test_language_command_templates[go] PASSED [ 36%]
+tests/integration/test_language_templates.py::test_language_command_templates[java] PASSED [ 45%]
+tests/integration/test_language_templates.py::test_language_command_templates[javascript] PASSED [ 54%]
+tests/integration/test_language_templates.py::test_language_command_templates[python] PASSED [ 63%]
+tests/integration/test_language_templates.py::test_language_command_templates[rust] PASSED [ 72%]
+tests/integration/test_language_templates.py::test_language_command_templates[shell] PASSED [ 81%]
+tests/integration/test_language_templates.py::test_language_command_templates[sql] PASSED [ 90%]
+tests/integration/test_language_templates.py::test_language_command_templates[typescript] PASSED [100%]
+============================= 11 passed in 59.16s ==============================

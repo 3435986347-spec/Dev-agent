@@ -180,8 +180,8 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add("## 6. 复现方式")
     add("")
     add("```bash")
-    add('cd "/Users/mingzhang.huang/developer/coding agent"')
-    add("set -a; source .env; set +a")
+    add("uv sync --all-extras          # dev 依赖在 optional-dependencies 里，必须带 --all-extras")
+    add("export DEVAGENT_LLM_API_KEY=sk-...   # 密钥只经环境变量传入")
     add("uv run devagent evals run --all --report reports/ACCEPTANCE.md")
     add("```")
     add("")
@@ -206,6 +206,11 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         ("M4 多语言", "M4", "01_languages_verify.log / 03_typescript_run.log / 04_java_run.log"),
         ("M5 修复闭环", "M5", "01_before.log / 02_after.log / 03_review.log"),
         ("M6 评测", "M6", "ACCEPTANCE.md（本文件）/ eval_run.log"),
+        (
+            "M7 验收修正",
+            "M7",
+            "01_clean_repro_before.log / 03_clean_repro_after.log / trace-analysis.md",
+        ),
     ):
         add(f"| {milestone} | `{evidence_root / folder}` | {files} |")
     add("")
