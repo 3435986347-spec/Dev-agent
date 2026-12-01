@@ -1,0 +1,45 @@
+id: c
+display_name: C
+detect:
+  - "**/*.c"
+  - "Makefile"
+
+toolchain:
+  - name: cc
+    version_cmd: "cc --version"
+    install_hint: "xcode-select --install（macOS 自带 clang）"
+  - name: make
+    version_cmd: "make --version"
+    install_hint: "xcode-select --install"
+
+install:
+  cmd: "true"
+  optional: true
+
+build:
+  cmd: "make"
+  timeout_s: 300
+
+test:
+  # 没有统一测试框架：靠 Makefile 的 test 目标，没有就跳过
+  cmd: "make test"
+  timeout_s: 300
+  optional: true
+
+format:
+  cmd: "clang-format -i $(find . -name '*.c' -not -path './.git/*')"
+  timeout_s: 120
+  optional: true
+
+layout:
+  src: "src/"
+  tests: "tests/"
+  entry: "src/main.c"
+
+pitfalls:
+  - "Makefile 的缩进必须是 Tab，空格会报 missing separator"
+  - "编译器默认标准不同：显式写 -std=c11，别依赖默认值"
+  - "没有 Makefile 时 make 会失败，请先补一个最小 Makefile"
+
+verified: true
+verified_at: "2026-12-01"

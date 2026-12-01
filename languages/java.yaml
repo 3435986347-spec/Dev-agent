@@ -1,0 +1,50 @@
+id: java
+display_name: Java
+detect:
+  - "**/*.java"
+  - "pom.xml"
+
+toolchain:
+  - name: java
+    version_cmd: "java -version"
+    min_version: "17"
+    install_hint: "brew install openjdk@17"
+  - name: mvn
+    version_cmd: "mvn --version"
+    min_version: "3.8"
+    install_hint: "brew install maven"
+
+package_manager: mvn
+
+install:
+  # go-offline 只下载依赖，不编译；首次会很慢（要拉整个依赖树）
+  cmd: "mvn -q -B -DskipTests dependency:go-offline"
+  timeout_s: 900
+
+build:
+  cmd: "mvn -q -B -DskipTests package"
+  timeout_s: 600
+
+test:
+  cmd: "mvn -q -B test"
+  timeout_s: 600
+
+format:
+  cmd: "mvn -q -B spotless:apply"
+  timeout_s: 300
+  optional: true
+
+layout:
+  src: "src/main/java/{package}/"
+  tests: "src/test/java/{package}/"
+  entry: "src/main/java/{package}/Main.java"
+
+pitfalls:
+  - "JUnit 5 需要 surefire 3.x；默认的 2.12 会静默跳过 @Test，表现为测试数 0"
+  - "包名必须与目录结构一致，否则编译报 package does not exist"
+  - "mvn 首次运行会下载大量依赖，install 阶段超时要给足（600s 以上）"
+  - "Java 17 之后 record/sealed 可用，但别用 21 的虚拟线程，编译器版本可能不匹配"
+  - "测试类名默认要匹配 *Test.java，否则 surefire 不会执行"
+
+verified: true
+verified_at: "2026-12-01"

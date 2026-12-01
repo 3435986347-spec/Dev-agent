@@ -4,10 +4,12 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M3 已完成（Python 端到端，真模型 + 真沙箱）**
-> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验均已落地。
-> **227 个测试通过**（含 38 个真实执行的集成测试）。
-> 已用 DeepSeek 真实跑通两个任务：CLI 计算器（22 个测试、6 次 git 提交）与 FastAPI 待办 Web 应用（21 个测试、HTTP CRUD 实测可用）。
+> **当前状态：M4 已完成（11 门语言配置 + 2 门 agent 实跑）**
+> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
+> 11 份语言配置与工具链探测均已落地。**268 个测试通过**（含 45 个真实执行的集成测试），覆盖率 78%。
+>
+> 已用 DeepSeek 真实跑通四个任务：Python CLI 计算器（22 测试）、FastAPI 待办 Web 应用（21 测试）、
+> **TypeScript 库（9 测试）**、**Java Maven 项目（5 测试）**，全部 DoD 全绿、有 git 提交历史。
 
 ## 现在能看什么
 
@@ -21,7 +23,8 @@
 ## 设计要点（三句话）
 
 1. **显式状态机 + 事件溯源**：八个阶段各有进入条件与可执行完成标准，状态落盘，`kill` 后可 `resume`。
-2. **语言即数据**：每种语言一份 YAML 描述初始化/安装/构建/运行/测试/lint/格式化，核心代码里没有 `if language == ...`。
+2. **语言即数据**：11 门语言各一份 YAML 描述初始化/安装/构建/运行/测试/lint/格式化 + 常见坑，
+   核心代码里没有按语言名分支的判断（有单元测试守着）。加一门语言只该新增 YAML。
 3. **事实来自工作区**：模型自述不算通过，只有测试退出码、HTTP 响应、DoD 干净环境校验算数。
 
 ## 现在就能跑（M3）
@@ -41,6 +44,10 @@ cd runs/<run_id>/workspace && uv run --no-sync pytest -q && git log --oneline
 
 # 不烧钱的干跑（真实文件工具 + 模拟 shell/测试/git）
 uv run devagent run "做一个 Python CLI 计算器" --dry-run
+
+# 语言配置：列出 11 门语言并探测本机工具链
+uv run devagent languages list
+uv run devagent languages list --verify
 
 # 沙箱与工具手工验证
 uv run devagent sandbox doctor
@@ -77,9 +84,14 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 ## 已知环境约束
 
 - 本机**未安装 Docker** → 只能验证 `local` 后端；`docker.py` 实现完整但标记 `verified=False`。
-- 本机**未设置 LLM 密钥** → 目前所有端到端验证走 Mock/Replay Provider；M3 真跑前需注入。
-- 本机缺 `go` / `cargo` / `dotnet` / `shellcheck` / `ripgrep` → 相关语言配置标 `verified: false`，
-  文本检索走纯 Python 兜底。
+- LLM 走 DeepSeek（`deepseek-flash`，推理模型）。**成本未统计**：该模型不在价目表里，
+  报告显示"未统计"而不是 `$0.00`。
+- SDK 装法（都无需 sudo）：Go 用官方 tarball 到 `~/.local/go`；Rust 用 rustup；
+  .NET 用 `dotnet-install.sh` 到 `~/.dotnet`。`brew install go` 在本机**会失败**——
+  brew 内部调用 `sandbox-exec`，被沙箱策略拦截。
+- 沙箱会透传 `RUSTUP_HOME` / `CARGO_HOME` / `DOTNET_ROOT` 等工具链目录（否则隔离的 HOME
+  让 rustup 找不到工具链）。代价是依赖缓存与宿主共享，工作区仍然隔离。
+- 缺 `shellcheck` / `ripgrep` → shell 的 lint 与文本检索走可选/兜底路径。
 
 ## 路线图
 

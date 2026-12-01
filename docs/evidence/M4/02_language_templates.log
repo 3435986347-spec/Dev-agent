@@ -1,0 +1,4 @@
+# 2026-12-01 15:59:33 | commit: a4e928f
+$ uv run pytest tests/integration/test_language_templates.py -q -rs
+...........                                                              [100%]
+11 passed in 52.22s

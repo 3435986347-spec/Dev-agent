@@ -1,0 +1,31 @@
+# 2026-12-01 16:33:59 | commit: a4e928f
+# Java run: 20261201-163214-5d9a
+
+$ devagent status
+                        run 20261201-163214-5d9a                        
+ 状态      done                                                         
+ 模式      real                                                         
+ 步数      11                                                           
+ tokens    60810（prompt 45721 / completion 15089）                     
+ 成本      $0.000000                                                    
+ LLM 调用  10                                                           
+ 修复轮次  0/3                                                          
+ DoD       install=通过  build=通过  test=通过  run=未验证  readme=通过 
+
+产物：deliverable.json、design.json、design.md、dod.json、plan.json、plan.md、re
+port.md、review.json、spec.md、verify.json
+
+$ cd workspace && mvn -B test
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in com.example.calc.CalcTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+$ surefire 统计
+tests="5" errors="0" skipped="0" failures="0"
+
+$ git log --oneline
+4ff8032 feat(T5): 补 README 与安装/运行/测试说明
+8a5bd4d feat(T4): 核对依赖与插件元数据契约
+69f6789 feat(T3): 编写 JUnit 5 测试 CalcTest
+27ed7af feat(T2): 实现 com.example.calc.Calc 四个静态方法
+4c8bbc4 feat(T1): 建立 Maven 构建骨架 pom.xml

@@ -1,0 +1,65 @@
+id: typescript
+display_name: TypeScript
+detect:
+  - "**/*.ts"
+  - "tsconfig.json"
+  - "package.json"
+
+toolchain:
+  - name: node
+    version_cmd: "node --version"
+    min_version: "20"
+    install_hint: "brew install node"
+  - name: npm
+    version_cmd: "npm --version"
+    min_version: "9"
+    install_hint: "brew install node"
+
+package_manager: npm
+
+init:
+  cmd: "npm init -y"
+  optional: true
+
+install:
+  cmd: "npm install --no-audit --no-fund"
+  timeout_s: 900
+
+build:
+  # 直接调本地二进制。`npx --no-install tsc` 会按**包名**去解析（tsc 会命中
+  # npm 上一个无关的 tsc@2.x 包）并报 "missing packages"，这是 npx 的经典坑。
+  cmd: "./node_modules/.bin/tsc --noEmit"
+  timeout_s: 600
+
+test:
+  cmd: "npm test --silent"
+  timeout_s: 600
+
+lint:
+  cmd: "./node_modules/.bin/eslint . --max-warnings=0"
+  timeout_s: 300
+  optional: true
+
+format:
+  cmd: "./node_modules/.bin/prettier --write ."
+  timeout_s: 300
+  optional: true
+
+layout:
+  src: "src/"
+  tests: "tests/ 或 src/**/*.test.ts"
+  entry: "src/index.ts"
+
+pitfalls:
+  - "本地二进制用 ./node_modules/.bin/<bin>；npx --no-install 会按包名解析（tsc 会命中 npm 上无关的 tsc@2.x）"
+  - "用 node:test / node:assert / process 时必须装 @types/node，否则 tsc 报 TS2307 Cannot find module"
+  - "typescript 必须是 devDependency，缺了 ./node_modules/.bin/tsc 直接不存在"
+  - "npm test 必须在 package.json 定义 test 脚本，否则 npm 报 missing script"
+  - "ESM 项目要在 package.json 设 \"type\": \"module\"，否则 import 语法报 Cannot use import statement"
+  - "tsconfig 的 moduleResolution 用 bundler 或 node16；用 node 会让 .ts 扩展名导入报错"
+  - "vitest/jest 都要显式写进 devDependencies，不要依赖全局安装"
+  - "测试里不要用固定端口：用 listen(0) 取随机端口，否则并发/重跑会 EADDRINUSE"
+  - "优先把逻辑写成纯函数再测，不要为了测一个格式化函数去起 HTTP server"
+
+verified: true
+verified_at: "2026-12-01"

@@ -1,6 +1,7 @@
 """语言配置模型：把"怎么初始化/装依赖/构建/测试/格式化"变成数据。
 
-核心代码里不允许出现 `if language == "python"`。要支持新语言，加一份 YAML。
+核心代码里不允许出现按语言名分支的判断（形如 `if language == "<某语言>"`）。
+要支持新语言，加一份 YAML。
 """
 
 from __future__ import annotations

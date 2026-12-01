@@ -23,7 +23,10 @@ HEAD_BYTES = 8_000
 TAIL_BYTES = 4_000
 MAX_OUTPUT_BYTES = HEAD_BYTES + TAIL_BYTES
 
-# 只透传这些变量给子进程；其余（尤其是密钥）一律不带
+# 只透传这些变量给子进程；其余（尤其是密钥）一律不带。
+# 后面几个是**工具链位置**：SDK 装在用户目录，而沙箱会把 HOME 换成临时目录，
+# 不透传的话 rustup 找不到 ~/.rustup（报 "no default toolchain"）、dotnet 找不到 SDK。
+# 代价是依赖缓存与宿主共享，但工作区仍然是隔离的。
 ENV_ALLOWLIST: tuple[str, ...] = (
     "PATH",
     "LANG",
@@ -32,6 +35,12 @@ ENV_ALLOWLIST: tuple[str, ...] = (
     "TZ",
     "PYTHONIOENCODING",
     "SHELL",
+    "RUSTUP_HOME",
+    "CARGO_HOME",
+    "DOTNET_ROOT",
+    "GOPATH",
+    "GOROOT",
+    "JAVA_HOME",
 )
 
 # 名字里带这些词的变量，即使是显式传入也拒绝

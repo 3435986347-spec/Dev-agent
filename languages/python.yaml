@@ -55,7 +55,7 @@ layout:
   entry: "src/{package}/__main__.py"
 
 pitfalls:
-  - "src layout 下 pytest 需要 pythonpath=src，否则 ModuleNotFoundError"
+  - "src layout 下 pytest 需要 pythonpath=src；平铺布局需要 pythonpath=[\".\"]，否则 ModuleNotFoundError"
   - "fastapi 的 TestClient 需要 httpx，不要漏依赖"
   - "uv 项目必须先 uv sync 才会生成 .venv"
 

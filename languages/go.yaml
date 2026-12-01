@@ -1,0 +1,48 @@
+id: go
+display_name: Go
+detect:
+  - "**/*.go"
+  - "go.mod"
+
+toolchain:
+  - name: go
+    version_cmd: "go version"
+    min_version: "1.21"
+    install_hint: "brew install go"
+
+package_manager: go
+
+install:
+  cmd: "go mod download"
+  timeout_s: 600
+
+build:
+  cmd: "go build ./..."
+  timeout_s: 600
+
+test:
+  cmd: "go test ./..."
+  timeout_s: 600
+
+lint:
+  cmd: "go vet ./..."
+  timeout_s: 300
+  optional: true
+
+format:
+  cmd: "gofmt -w ."
+  timeout_s: 120
+  optional: true
+
+layout:
+  src: "cmd/{app}/main.go"
+  tests: "*_test.go"
+  entry: "cmd/{app}/main.go"
+
+pitfalls:
+  - "go test 要求测试文件与被测包同目录，且以 _test.go 结尾"
+  - "未使用的 import 与变量是编译错误，不是警告"
+  - "go mod tidy 会改 go.mod，提交前要重跑一次构建确认"
+
+verified: true
+verified_at: "2026-12-01"

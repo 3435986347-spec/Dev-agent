@@ -1,0 +1,48 @@
+id: rust
+display_name: Rust
+detect:
+  - "**/*.rs"
+  - "Cargo.toml"
+
+toolchain:
+  - name: cargo
+    version_cmd: "cargo --version"
+    min_version: "1.75"
+    install_hint: "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh"
+
+package_manager: cargo
+
+install:
+  cmd: "cargo fetch"
+  timeout_s: 900
+
+build:
+  cmd: "cargo build --locked"
+  timeout_s: 900
+
+test:
+  cmd: "cargo test --locked"
+  timeout_s: 900
+
+lint:
+  cmd: "cargo clippy -- -D warnings"
+  timeout_s: 600
+  optional: true
+
+format:
+  cmd: "cargo fmt"
+  timeout_s: 120
+  optional: true
+
+layout:
+  src: "src/main.rs 或 src/lib.rs"
+  tests: "tests/"
+  entry: "src/main.rs"
+
+pitfalls:
+  - "--locked 要求 Cargo.lock 已存在且最新，否则直接失败（这是刻意的可复现约束）"
+  - "首次编译会下载 crates 并编译，可能超过 5 分钟"
+  - "clippy -D warnings 会把风格警告变成错误；不想被卡就把 lint 保持 optional"
+
+verified: true
+verified_at: "2026-12-01"

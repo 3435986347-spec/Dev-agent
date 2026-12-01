@@ -163,6 +163,9 @@ class TestRun(BaseTool):
             if _ERROR_HINT.search(line):
                 hint = line.strip()[:300]
                 break
+        if exit_code == 127 and not hint:
+            # 127 = command not found。多数情况是依赖没装，而不是代码写错
+            hint = "命令不存在（exit 127）：依赖可能还没安装，先跑 install 套件"
         return [{"name": suite, "message": hint or f"退出码 {exit_code}"}]
 
     @staticmethod

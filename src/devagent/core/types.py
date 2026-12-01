@@ -247,6 +247,7 @@ class RunState(BaseModel):
     phase_retries: dict[str, int] = Field(default_factory=dict)
     error_signatures: dict[str, int] = Field(default_factory=dict)
     fix_round: int = 0
+    deps_installed: bool = False
     dod: dict[str, bool | None] = Field(default_factory=dict)
     workspace_fingerprint: str = ""
     created_at: datetime = Field(default_factory=utcnow)

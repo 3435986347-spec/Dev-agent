@@ -48,7 +48,7 @@ class SimulatedShell(BaseTool):
 class TestRunArgs(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    suite: Literal["test", "lint", "format", "build", "run"] = Field(
+    suite: Literal["init", "install", "test", "lint", "format", "build", "run"] = Field(
         description="要运行的套件"
     )
     extra_args: str = Field(default="", description="附加参数，例如 -k test_add")

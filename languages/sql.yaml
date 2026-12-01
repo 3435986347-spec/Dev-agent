@@ -1,0 +1,45 @@
+id: sql
+display_name: SQL
+detect:
+  - "**/*.sql"
+
+toolchain:
+  - name: sqlite3
+    version_cmd: "sqlite3 --version"
+    install_hint: "brew install sqlite"
+  - name: python3
+    version_cmd: "python3 --version"
+    min_version: "3.10"
+    install_hint: "brew install python@3.12"
+
+install:
+  cmd: "true"
+  optional: true
+
+build:
+  # 用 schema 建一个空库当作"构建"：语法错误会在这里暴露
+  cmd: "sqlite3 .devagent_build.db < schema.sql"
+  timeout_s: 120
+  optional: true
+
+test:
+  # 用 python3 跑一个最简校验：库能建、表存在
+  cmd: "python3 -c \"import sqlite3,sys; c=sqlite3.connect('.devagent_build.db'); sys.exit(0 if c.execute('select name from sqlite_master').fetchall() else 1)\""
+  timeout_s: 120
+
+format:
+  cmd: "true"
+  optional: true
+
+layout:
+  src: "schema.sql + queries/"
+  tests: "tests/"
+  entry: "schema.sql"
+
+pitfalls:
+  - "sqlite 没有真正的类型系统，别指望它拦住类型错误"
+  - "多语句脚本用 sqlite3 的 .read 或重定向，不要指望单条 execute 执行整段"
+  - "没有 schema.sql 时 build 会失败；请把建表语句集中到一个文件"
+
+verified: true
+verified_at: "2026-12-01"

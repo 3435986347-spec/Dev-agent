@@ -1,0 +1,49 @@
+id: shell
+display_name: Shell
+detect:
+  - "**/*.sh"
+  - "**/*.bash"
+
+toolchain:
+  - name: bash
+    version_cmd: "bash --version"
+    min_version: "3.2"
+    install_hint: "macOS 自带 bash 3.2；需要新特性请 brew install bash"
+
+install:
+  cmd: "true"
+  optional: true
+
+build:
+  # 语法检查：bash -n 不执行脚本，只解析
+  cmd: "bash -n $(find . -name '*.sh' -not -path './.git/*' | head -20)"
+  timeout_s: 120
+  optional: true
+
+test:
+  cmd: "bash tests/run.sh"
+  timeout_s: 300
+  optional: true
+
+lint:
+  cmd: "shellcheck $(find . -name '*.sh' -not -path './.git/*' | head -20)"
+  timeout_s: 120
+  optional: true
+
+format:
+  cmd: "shfmt -w ."
+  timeout_s: 120
+  optional: true
+
+layout:
+  src: "scripts/"
+  tests: "tests/"
+  entry: "scripts/main.sh"
+
+pitfalls:
+  - "macOS 自带 bash 3.2，不支持关联数组与 ${var,,}；需要请显式用 /opt/homebrew/bin/bash"
+  - "set -e 在管道与子 shell 里不会按直觉生效，必要时用 set -euo pipefail"
+  - "未加引号的变量在含空格路径上会炸：一律写成 \"$var\""
+
+verified: true
+verified_at: "2026-12-01"

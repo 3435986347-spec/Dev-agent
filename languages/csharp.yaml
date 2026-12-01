@@ -1,0 +1,46 @@
+id: csharp
+display_name: C#
+detect:
+  - "**/*.cs"
+  - "**/*.csproj"
+  - "**/*.sln"
+
+toolchain:
+  - name: dotnet
+    version_cmd: "dotnet --version"
+    min_version: "8"
+    install_hint: "brew install --cask dotnet-sdk"
+
+package_manager: dotnet
+
+install:
+  cmd: "dotnet restore"
+  timeout_s: 900
+
+build:
+  cmd: "dotnet build --no-restore -warnaserror"
+  timeout_s: 600
+
+test:
+  cmd: "dotnet test --no-build"
+  timeout_s: 600
+
+format:
+  cmd: "dotnet format"
+  timeout_s: 300
+  optional: true
+
+layout:
+  src: "{Project}/Program.cs"
+  tests: "{Project}.Tests/"
+  entry: "{Project}/Program.cs"
+
+pitfalls:
+  - "dotnet test --no-build 要求先 build 过，否则报找不到程序集"
+  - "测试项目需要 Microsoft.NET.Test.Sdk 与 xunit/nunit 包引用"
+  - "隐式 using 需要 <ImplicitUsings>enable</ImplicitUsings>，否则缺少 System 命名空间"
+  - "dotnet restore/build 必须在含 .sln 或 .csproj 的目录运行；多项目仓库要建 .sln"
+  - "dotnet restore/build 必须在含 .sln 或 .csproj 的目录运行；多项目仓库要建 .sln"
+
+verified: true
+verified_at: "2026-12-01"

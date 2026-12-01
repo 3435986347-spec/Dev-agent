@@ -1,0 +1,46 @@
+id: cpp
+display_name: C++
+detect:
+  - "**/*.cpp"
+  - "**/*.cc"
+  - "CMakeLists.txt"
+  - "Makefile"
+
+toolchain:
+  - name: c++
+    version_cmd: "c++ --version"
+    install_hint: "xcode-select --install"
+  - name: make
+    version_cmd: "make --version"
+    install_hint: "xcode-select --install"
+
+install:
+  cmd: "true"
+  optional: true
+
+build:
+  cmd: "make"
+  timeout_s: 600
+
+test:
+  cmd: "make test"
+  timeout_s: 300
+  optional: true
+
+format:
+  cmd: "clang-format -i $(find . -name '*.cpp' -o -name '*.h' | grep -v './.git/')"
+  timeout_s: 120
+  optional: true
+
+layout:
+  src: "src/"
+  tests: "tests/"
+  entry: "src/main.cpp"
+
+pitfalls:
+  - "Makefile 缩进必须是 Tab"
+  - "C++ 标准要显式指定（-std=c++17），否则不同编译器默认值不一致"
+  - "链接错误通常是漏了源文件或库顺序问题：库要放在依赖它的目标之后"
+
+verified: true
+verified_at: "2026-12-01"

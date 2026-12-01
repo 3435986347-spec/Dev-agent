@@ -431,6 +431,69 @@ def verify_dod_command(
     raise typer.Exit(code=0 if result["verified"] else 3)
 
 
+# --------------------------------------------------------------------------- #
+# 语言配置
+# --------------------------------------------------------------------------- #
+languages_app = typer.Typer(help="语言配置与工具链探测")
+app.add_typer(languages_app, name="languages")
+
+
+@languages_app.command("list")
+def languages_list(
+    verify: bool = typer.Option(False, "--verify", help="探测工具链是否可用、版本是否达标"),
+    lang_dir: Path = typer.Option(Path("languages"), "--dir", help="语言配置目录"),
+) -> None:
+    """列出支持的语言；--verify 会真的去调工具链版本命令。"""
+    from devagent.lang.probe import probe_all
+    from devagent.lang.registry import LanguageRegistry
+
+    registry = LanguageRegistry.load(lang_dir if lang_dir.exists() else None)
+    if not registry.ids():
+        console.print(f"[red]没有找到语言配置：{lang_dir}[/red]")
+        raise typer.Exit(code=1)
+
+    if not verify:
+        table = Table("id", "名称", "package manager", "实跑验证", "常见坑")
+        for config in registry.all():
+            table.add_row(
+                config.id,
+                config.display_name,
+                config.package_manager or "-",
+                "是" if config.verified else "否",
+                str(len(config.pitfalls)),
+            )
+        console.print(table)
+        console.print("\n加 `--verify` 探测本机工具链是否可用。")
+        return
+
+    statuses = asyncio.run(probe_all(registry.all()))
+    table = Table("id", "工具链", "就绪", "缺失", "说明")
+    blocked: list[str] = []
+    for status in statuses:
+        toolchain = ", ".join(
+            f"{item.name}={item.version or '?'}" if item.found else f"{item.name}=缺"
+            for item in status.toolchains
+        )
+        table.add_row(
+            status.id,
+            toolchain or "-",
+            "是" if status.ready else "否",
+            ", ".join(status.missing) or "-",
+            status.notes[0] if status.notes else "",
+        )
+        if not status.ready:
+            blocked.append(status.id)
+    console.print(table)
+
+    if blocked:
+        console.print(f"\n[yellow]工具链不齐：{', '.join(blocked)}[/yellow]")
+        for status in statuses:
+            for item in status.toolchains:
+                if not item.found and item.install_hint:
+                    console.print(f"  · {item.name}: {item.install_hint}")
+    raise typer.Exit(code=0)
+
+
 def main() -> None:
     app()
 

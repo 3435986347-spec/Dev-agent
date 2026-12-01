@@ -46,7 +46,23 @@ class VerifyPhase:
         failures: list[Failure] = []
         simulated = False
 
-        for suite in SUITES:
+        # 先装依赖：build/test 依赖 node_modules / .venv 这类产物。
+        # Python 有 `uv run` 自动同步兜着，Node/Rust/Java 没有——缺了就是 exit 127，
+        # 而且模型会以为是代码问题，白烧几轮修复。
+        if not state.deps_installed:
+            install = await self.ctx.tools.call(
+                "test_run", {"suite": "install"}, tool_ctx, phase=self.phase, step=step
+            )
+            if install.ok:
+                state.deps_installed = True
+            else:
+                commands.append("test_run:install")
+                for failure in self._to_failures("install", install):
+                    failures.append(failure)
+                    self.signer.record(state, failure.signature)
+                simulated = simulated or install.simulated
+
+        for suite in SUITES if state.deps_installed else ():
             result = await self.ctx.tools.call(
                 "test_run", {"suite": suite}, tool_ctx, phase=self.phase, step=step
             )
@@ -74,7 +90,7 @@ class VerifyPhase:
                 break  # 构建不过，跑测试没有意义
 
         advisory: dict[str, object] = {}
-        for suite in ADVISORY_SUITES:
+        for suite in ADVISORY_SUITES if state.deps_installed else ():
             result = await self.ctx.tools.call(
                 "test_run", {"suite": suite}, tool_ctx, phase=self.phase, step=step
             )

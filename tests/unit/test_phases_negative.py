@@ -61,6 +61,8 @@ class FlakyTestRun(BaseTool):
 
     async def __call__(self, args: SuiteArgs, ctx: ToolContext) -> ToolResult:
         self.calls += 1
+        if args.suite == "install":
+            return ToolResult(ok=True, summary="install ok", exit_code=0)
         if self.calls <= self.fail_times:
             return ToolResult(
                 ok=False,

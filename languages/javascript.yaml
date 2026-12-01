@@ -1,0 +1,63 @@
+id: javascript
+display_name: JavaScript
+detect:
+  - "**/*.js"
+  - "**/*.mjs"
+  - "package.json"
+
+toolchain:
+  - name: node
+    version_cmd: "node --version"
+    min_version: "20"
+    install_hint: "brew install node"
+  - name: npm
+    version_cmd: "npm --version"
+    min_version: "9"
+    install_hint: "brew install node"
+
+package_manager: npm
+
+init:
+  cmd: "npm init -y"
+  optional: true
+
+install:
+  cmd: "npm install --no-audit --no-fund"
+  timeout_s: 900
+
+build:
+  # 纯 JS 没有编译步骤：用 node --check 做语法校验，比"跳过"更有意义
+  cmd: "node --check src/index.js"
+  timeout_s: 120
+  optional: true
+
+test:
+  cmd: "npm test --silent"
+  timeout_s: 600
+
+lint:
+  cmd: "./node_modules/.bin/eslint . --max-warnings=0"
+  timeout_s: 300
+  optional: true
+
+format:
+  cmd: "./node_modules/.bin/prettier --write ."
+  timeout_s: 300
+  optional: true
+
+layout:
+  src: "src/"
+  tests: "tests/"
+  entry: "src/index.js"
+
+pitfalls:
+  - "npm test 必须在 package.json 定义 test 脚本，否则 npm 报 missing script"
+  - "本地二进制用 ./node_modules/.bin/<bin>；npx --no-install 会按包名解析，容易命中同名无关包"
+  - "本地二进制用 ./node_modules/.bin/<bin>；npx --no-install 会按包名解析，容易命中同名无关包"
+  - "ESM 与 CommonJS 不能混用：要么 \"type\": \"module\" 配 import，要么用 require"
+  - "node --check 只校验语法，不执行；需要跑起来请用 dev_server 或直接 node 文件"
+  - "node --test 不带路径会自动发现 **/*.test.js；传目录会被当成模块路径报 Cannot find module"
+  - "node --test 不带路径会自动发现 **/*.test.js；传目录会被当成模块路径报 Cannot find module"
+
+verified: true
+verified_at: "2026-12-01"

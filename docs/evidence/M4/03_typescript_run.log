@@ -1,0 +1,30 @@
+# 2026-12-01 16:33:56 | commit: a4e928f
+# TypeScript run: 20261201-162957-197e
+
+$ devagent status
+                        run 20261201-162957-197e                        
+ 状态      done                                                         
+ 模式      real                                                         
+ 步数      10                                                           
+ tokens    50194（prompt 34905 / completion 15289）                     
+ 成本      $0.000000                                                    
+ LLM 调用  9                                                            
+ 修复轮次  0/3                                                          
+ DoD       install=通过  build=通过  test=通过  run=未验证  readme=通过 
+
+产物：deliverable.json、design.json、design.md、dod.json、plan.json、plan.md、re
+port.md、review.json、spec.md、verify.json
+
+$ cd workspace && npm test && ./node_modules/.bin/tsc --noEmit
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  16:33:58
+   Duration  481ms (transform 81ms, setup 0ms, collect 88ms, tests 2ms, environment 0ms, prepare 129ms)
+
+TSC_OK
+
+$ git log --oneline
+aaa8b38 feat(T4): 补 README 与启动说明并全链路核对
+c8b4d82 feat(T3): 错误路径与幂等用例
+2b15589 feat(T2): 正向用例：正常对象/嵌套/顶层非对象/空白归一化
+7fab7ae feat(T1): 搭骨架：配置 + formatJson 实现
