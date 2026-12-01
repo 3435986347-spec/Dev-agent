@@ -117,8 +117,9 @@ def test_report_language_coverage_comes_from_task_metadata() -> None:
         ]
     )
     text = render(summary)
-    assert "语言覆盖（按任务元数据统计） | 3 门（go, python, rust）" in text
-    assert "覆盖 3 门语言" in text
+    # 被 skip 的任务不算"覆盖"——它没跑过，算进去就是把没验证的语言说成覆盖了
+    assert "语言覆盖（实际运行过的任务） | 2 门（go, python）" in text
+    assert "覆盖 2 门语言" in text
 
 
 def test_summary_does_not_claim_protected_check_when_absent() -> None:

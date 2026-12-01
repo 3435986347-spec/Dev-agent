@@ -331,7 +331,9 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
 
     add("## 9. 一句话总结")
     add("")
-    covered = sorted({item.language for item in summary.results if item.language})
+    covered = sorted(
+        {item.language for item in summary.results if item.language and item.status != "skip"}
+    )
     checked = {key for item in summary.results for key, ok in item.checks.items() if ok}
     guarantees = ["干净副本可安装/可构建/测试全绿"]
     if "protected_unchanged" in checked:
