@@ -1,0 +1,18 @@
+# 2026-12-01 22:54:26 | commit: a57fe07
+# M7.5 经验库 A/B：同一批任务、同一模型，唯一变量是 --no-experience
+# 3 任务 × 2 次 × 2 组，jobs=2
+
+=== A 组：开启经验库 ===
+  bugfix-py-broken     pass      100%  pass / pass  steps=11±0
+  go-cli-wordcount     fail        0%  fail / fail  steps=17±6
+  py-cli-calc          pass      100%  pass / pass  steps=12±0
+  通过率 67% | 总 tokens 526,217
+
+=== B 组：关闭经验库 ===
+  bugfix-py-broken     pass      100%  pass / pass  steps=11±0
+  go-cli-wordcount     fail        0%  fail / fail  steps=14±4
+  py-cli-calc          pass      100%  pass / pass  steps=12±0
+  通过率 67% | 总 tokens 447,968
+
+# 经验库当前规模
+15 memory/experiences.jsonl

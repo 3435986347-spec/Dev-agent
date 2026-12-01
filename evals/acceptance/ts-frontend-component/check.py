@@ -81,6 +81,10 @@ def check(ws):
                 page.evaluate("() => document.querySelectorAll('#list li.done').length") >= 1,
                 "勾选后没有给 li 加 done class",
             )
+            shots = ws.parent / "artifacts" / "screenshots"
+            shots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(shots / "acceptance.png"), full_page=True)
+            print("SHOT", shots / "acceptance.png")
             browser.close()
     finally:
         server.terminate()

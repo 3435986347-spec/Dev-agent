@@ -82,6 +82,10 @@ def check(ws):
                 "() => document.querySelectorAll('.done').length"
             )
             expect(done_count >= 1, "勾选后没有 done class")
+            shots = ws.parent / "artifacts" / "screenshots"
+            shots.mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(shots / "acceptance.png"), full_page=True)
+            print("SHOT", shots / "acceptance.png")
             browser.close()
     finally:
         server.terminate()

@@ -1,0 +1,14 @@
+# 2026-12-01 23:28:08 | commit: a57fe07
+$ uv run ruff check src tests evals scripts
+All checks passed!
+$ uv run mypy src/devagent
+Success: no issues found in 72 source files
+$ uv run pytest tests -q --cov
+________________ ERROR at setup of test_explicit_env_is_passed _________________
+self = <Coroutine test_explicit_env_is_passed>
+____________________ ERROR at setup of test_stdin_is_passed ____________________
+self = <Coroutine test_stdin_is_passed>
+TOTAL                                    5861   2811   1498    117    46%
+ERROR tests/integration/test_sandbox_local.py::test_explicit_env_is_passed - ...
+ERROR tests/integration/test_sandbox_local.py::test_stdin_is_passed - Asserti...
+173 passed, 232 errors in 18.58s

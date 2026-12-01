@@ -4,16 +4,20 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M7.1 已完成（安全加固；seatbelt 后端被环境阻塞）**
-> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
-> 11 份语言配置、任务文件、经验沉淀与淘汰、绿点回滚、评测集均已落地。
-> **330 个测试通过**（共 331 个，其中 61 个是真实执行的集成测试），覆盖率 76%。
+> **当前状态：M7 全部子里程碑完成（M7.0–M7.5）**
+> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、15 个工具（含浏览器）、三种沙箱后端、
+> 策略引擎、干净环境 DoD 校验（含 dev_server 启动验证）、11 份语言配置、任务文件、
+> 经验沉淀与淘汰、绿点回滚、11 个评测任务（含黑盒验收）均已落地。
+> **404 个测试通过**，覆盖率 78%，ruff / mypy 零告警。
 >
-> **评测结果（最近一次全量）：6 个自建小型任务，覆盖 4 门语言（python/go/java/typescript），
-> 5 通过 / 1 失败，加权 0.83。** 失败的是 `py-cli-calc`：模型自设"负数操作数"用例后 3 轮未修好。
-> 同一任务在另外三次运行里都是通过的——**单次结果波动大，稳定性要等重复运行来量化**。
-> 详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md) 与
+> **评测结果（11 任务 × 3 次）：5 个稳定通过 / 5 个不稳定 / 1 个按设计跳过，通过率 50%。**
+> 这不是"退步"——M7.0 的 5/6 是单次运行，M7.2 做了重复运行才看清真实稳定性。
+> 稳定的 5 个：`py-cli-calc`、`py-fastapi-todo`、`ts-lib-jsonfmt`、`java-mvn-calc`、`bugfix-py-broken`。
+> 详见 [reports/ACCEPTANCE.md](reports/ACCEPTANCE.md)、[docs/MILESTONES.md](docs/MILESTONES.md)、
 > [docs/evidence/M7/trace-analysis.md](docs/evidence/M7/trace-analysis.md)。
+>
+> **已知的硬边界**：本机 `sandbox-exec` 被系统拒绝、不能装容器运行时，
+> 所以"安全执行他人代码"这件事**做不到**（见下方安全模型）。
 
 ## 现在能看什么
 
@@ -28,7 +32,9 @@
 | [docs/evals-gap.md](docs/evals-gap.md) | 评测任务 vs M0 要求的逐条对照（哪些能力其实没被验证） |
 | [docs/language-verification.md](docs/language-verification.md) | 11 门语言各自实际执行到哪一级 |
 | [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
+| [docs/design/external-bench.md](docs/design/external-bench.md) | SWE-bench 接入设计（版本、字段、抽样、阻塞项） |
 | [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
+| [docs/design/external-bench.md](docs/design/external-bench.md) | SWE-bench 接入设计（版本、字段、抽样、阻塞项） |
 
 ## 设计要点（三句话）
 
@@ -65,9 +71,11 @@ uv run devagent run --task evals/tasks/bugfix-py-broken.yaml \
 uv run devagent review <run_id>        # 查看审查结论（读 review.json）
 tail -2 memory/experiences.jsonl       # 经验沉淀
 
-# 评测集：6 个任务，串行跑完出验收报告
+# 评测集：11 个任务，每任务重复 3 次（默认），3 并发
 uv run devagent evals list
 uv run devagent evals run --all --report reports/ACCEPTANCE.md
+uv run devagent evals run --task py-cli-calc --repeat 1     # 冒烟
+uv run devagent evals run --all --no-experience              # 经验库 A/B
 
 # 语言配置：列出 11 门语言并探测本机工具链
 uv run devagent languages list

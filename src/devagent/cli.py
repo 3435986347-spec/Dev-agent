@@ -679,11 +679,18 @@ def evals_run(
     budget_cost: float = typer.Option(1.5, "--budget-cost"),
     timeout_s: float = typer.Option(1500.0, "--task-timeout"),
     repeat: int = typer.Option(3, "--repeat", help="每个任务重复跑几次（≥2 可看稳定性）"),
-    jobs: int = typer.Option(1, "--jobs", help="并发任务数（M7.4）"),
+    jobs: int = typer.Option(1, "--jobs", help="并发任务数"),
+    no_experience: bool = typer.Option(
+        False, "--no-experience", help="关闭经验库注入（A/B 实验用）"
+    ),
 ) -> None:
     """跑评测任务，结果写 evals/results/ 并生成验收报告。"""
     from devagent.eval.report import write_report
     from devagent.eval.runner import EvalRunner
+
+    if no_experience:
+        # 只影响本次进程：经验检索关闭，但新的经验仍会继续写入
+        os.environ["DEVAGENT_NO_EXPERIENCE"] = "1"
 
     if not all_tasks and not task:
         console.print("[red]要么 --all，要么用 --task 指定任务[/red]")

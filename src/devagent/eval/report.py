@@ -127,7 +127,7 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     add(f"| 加权得分 | {summary.weighted_score:.2f} |")
     total_tokens = sum(item.tokens for item in summary.results)
     known_cost = [item.cost_usd for item in summary.results if item.cost_known]
-    add(f"| 总 token | {total_tokens:,} |")
+    add(f"| 总 token（所有尝试累计） | {total_tokens:,} |")
     cost_cell = (
         f"${sum(known_cost):.4f}"
         if len(known_cost) == len(summary.results)

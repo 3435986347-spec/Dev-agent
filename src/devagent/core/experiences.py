@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -62,10 +63,21 @@ class ExperienceStore:
                 log.warning("experience_line_invalid", path=str(self.path))
         return items
 
+    @staticmethod
+    def enabled() -> bool:
+        """经验检索是否开启。`DEVAGENT_NO_EXPERIENCE=1` 时关闭（A/B 实验用）。
+
+        只关"读"不关"写"：A/B 要比的是"注入经验有没有用"，
+        而不是"要不要继续积累经验"。
+        """
+        return os.environ.get("DEVAGENT_NO_EXPERIENCE", "").strip() not in {"1", "true", "yes"}
+
     def search(
         self, *, signature: str, language: str | None = None, limit: int = MAX_INJECTED
     ) -> list[Experience]:
         """优先返回同签名；没有就返回同语言的其他经验（次优参考）。"""
+        if not self.enabled():
+            return []
         items = self.all()
         exact = [item for item in items if item.signature == signature]
         if exact:

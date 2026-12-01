@@ -1,0 +1,12 @@
+# 2026-12-01 22:54:20 | commit: a57fe07
+# M7.4 成本统计：deepseek-flash 官方价目（峰谷 + 缓存命中）
+$ uv run devagent evals run --task py-cli-calc --repeat 1
+| 总 token（所有尝试累计） | 79,973 |
+| 总成本 | $0.0189 |
+| 价目来源 | https://api-docs.deepseek.com/quick_start/pricing（核对 2026-12-01） |
+
+# 峰谷价验证（UTC 时间决定档位）
+  峰时 周二02:00: $1.5
+  谷时 周二12:00: $0.75
+  周末 周六02:00: $0.75
+  来源: ('https://api-docs.deepseek.com/quick_start/pricing', '2026-12-01')

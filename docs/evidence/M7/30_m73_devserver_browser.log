@@ -1,0 +1,21 @@
+# 2026-12-01 22:12:52 | commit: a57fe07
+# M7.3: dev_server 与浏览器验证
+
+=== fullstack-todo (run 20261201-211917-ac1b) ===
+phase: done | steps: 18
+DoD: {'install': True, 'build': True, 'test': True, 'run': True, 'readme': True}
+run 检查: ok= True | port= 63520 | cmd= uv run --no-sync uvicorn app.main:app --port $PORT
+run 输出: HEALTH_OK 200 | SMOKE_OK 200 2 | 
+--- 黑盒验收 ---
+PASS PASS
+
+=== java-springboot-rest (run 20261201-212430-a93d) ===
+phase: done | steps: 11
+DoD: {'install': True, 'build': True, 'test': True, 'run': True, 'readme': True}
+run 检查: ok= True | port= 63684 | cmd= mvn -q -B spring-boot:run
+run 输出: HEALTH_OK 200 | SMOKE_OK 200 2 | 
+--- 黑盒验收 ---
+PASS PASS
+
+=== 截图证据 ===
+(无截图)

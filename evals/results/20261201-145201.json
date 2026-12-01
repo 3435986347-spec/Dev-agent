@@ -1,0 +1,105 @@
+{
+  "started_at": "2026-12-01T14:52:01.768285Z",
+  "finished_at": "2026-12-01T14:54:12.655173Z",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "results": [
+    {
+      "task_id": "py-cli-calc",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-225201-663f",
+      "steps": 11,
+      "duration_s": 128.8,
+      "tokens": 79973,
+      "cost_usd": 0.018863,
+      "cost_known": true,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "blackbox": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": "python",
+      "attempts": [
+        {
+          "run_id": "20261201-225201-663f",
+          "status": "pass",
+          "steps": 11,
+          "duration_s": 128.8,
+          "tokens": 79973,
+          "cost_usd": 0.018863,
+          "cost_known": true,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          },
+          "language": "python"
+        }
+      ]
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

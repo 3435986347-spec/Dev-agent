@@ -359,3 +359,47 @@ def test_acceptance_returns_none_when_missing() -> None:
 # --------------------------------------------------------------------------- #
 # 重复运行与聚合
 # --------------------------------------------------------------------------- #
+
+
+# --------------------------------------------------------------------------- #
+# 黑盒验收执行器（成功/失败/超时）
+# --------------------------------------------------------------------------- #
+def _fake_acceptance(tmp_path: Path, monkeypatch, body: str) -> None:
+    import devagent.eval.acceptance as acceptance
+
+    root = tmp_path / "acceptance"
+    (root / "task-x").mkdir(parents=True)
+    (root / "task-x" / "check.py").write_text(body, encoding="utf-8")
+    monkeypatch.setattr(acceptance, "ACCEPTANCE_DIR", root)
+
+
+def test_acceptance_passes(tmp_path: Path, monkeypatch) -> None:
+    from devagent.eval.acceptance import run_acceptance
+
+    _fake_acceptance(tmp_path, monkeypatch, "print('PASS')\n")
+    ok, detail = run_acceptance("task-x", tmp_path, timeout_s=30)
+    assert ok is True
+    assert "PASS" in detail
+
+
+def test_acceptance_fails_with_output(tmp_path: Path, monkeypatch) -> None:
+    from devagent.eval.acceptance import run_acceptance
+
+    _fake_acceptance(tmp_path, monkeypatch, "raise SystemExit('FAIL: 输出不对')\n")
+    ok, detail = run_acceptance("task-x", tmp_path, timeout_s=30)
+    assert ok is False
+    assert "FAIL: 输出不对" in detail
+
+
+def test_acceptance_timeout_is_failure(tmp_path: Path, monkeypatch) -> None:
+    from devagent.eval.acceptance import run_acceptance
+
+    _fake_acceptance(tmp_path, monkeypatch, "import time; time.sleep(30)\n")
+    ok, detail = run_acceptance("task-x", tmp_path, timeout_s=1)
+    assert ok is False
+    assert "超时" in detail
+
+
+# --------------------------------------------------------------------------- #
+# 黑盒验收执行器（成功/失败/超时）
+# --------------------------------------------------------------------------- #

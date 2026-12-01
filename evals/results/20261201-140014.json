@@ -1,0 +1,233 @@
+{
+  "started_at": "2026-12-01T14:00:14.589400Z",
+  "finished_at": "2026-12-01T14:09:29.425728Z",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "results": [
+    {
+      "task_id": "bugfix-py-broken",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-220306-f5af",
+      "steps": 11,
+      "duration_s": 57.4,
+      "tokens": 51669,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "protected_unchanged": true,
+        "blackbox": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": "20261201-220014-50e8",
+          "status": "pass",
+          "steps": 11,
+          "duration_s": 55.9,
+          "tokens": 54332,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "protected_unchanged": true,
+            "blackbox": true,
+            "review": true
+          }
+        },
+        {
+          "run_id": "20261201-220306-f5af",
+          "status": "pass",
+          "steps": 11,
+          "duration_s": 57.4,
+          "tokens": 51669,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "protected_unchanged": true,
+            "blackbox": true,
+            "review": true
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "go-cli-wordcount",
+      "status": "fail",
+      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: go build 失败: # wc\n./main.go:30:64: undefined: summarize\n./main.go:31:21: undefined: format\n./main.go:36:32: undefined: options\n./main.go:37:11: undefined: options\n./main.go:43:12: undefined: opt；代码审查判 fail；黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261201-220705-9362/acceptance-sample.txt\\n'",
+      "run_id": "20261201-220705-9362",
+      "steps": 11,
+      "duration_s": 138.2,
+      "tokens": 76537,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "blackbox": false,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": "20261201-220014-55d1",
+          "status": "fail",
+          "steps": 23,
+          "duration_s": 406.0,
+          "tokens": 189567,
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: go build 失败: # wc\n./main.go:30:64: undefined: summarize\n./main.go:31:21: undefined: format\n./main.go:36:32: undefined: options\n./main.go:37:11: undefined: options\n./main.go:43:12: undefined: opt；代码审查判 fail",
+          "checks": {
+            "not_timeout": true,
+            "done": false,
+            "dod": true,
+            "independent_test": false,
+            "blackbox": false,
+            "review": false
+          }
+        },
+        {
+          "run_id": "20261201-220705-9362",
+          "status": "fail",
+          "steps": 11,
+          "duration_s": 138.2,
+          "tokens": 76537,
+          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261201-220705-9362/acceptance-sample.txt\\n'",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": false,
+            "review": true
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "py-cli-calc",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-220404-ea43",
+      "steps": 11,
+      "duration_s": 123.7,
+      "tokens": 74914,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "blackbox": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": "20261201-220111-1149",
+          "status": "pass",
+          "steps": 12,
+          "duration_s": 112.9,
+          "tokens": 79198,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          }
+        },
+        {
+          "run_id": "20261201-220404-ea43",
+          "status": "pass",
+          "steps": 11,
+          "duration_s": 123.7,
+          "tokens": 74914,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          }
+        }
+      ]
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -106,7 +107,7 @@ class DoDChecker:
 
         # 拷贝是同步 IO：副本通常只有几十个文件，不值得为它开线程
         if clean_dir.exists():  # noqa: ASYNC240
-            shutil.rmtree(clean_dir)
+            clean_dir = _reset_clean_dir(clean_dir)
         self._copy_clean(clean_dir)
 
         readme = clean_dir / "README.md"
@@ -312,8 +313,31 @@ def _read_tail(path: Path, limit: int = 800) -> str:
         return ""
 
 
+def _reset_clean_dir(path: Path) -> Path:
+    """清空干净副本目录；删不掉就换一个全新的目录。
+
+    为什么不是"删不掉就报错"：某些环境有安全删除守卫（一次删几千个文件会被拦），
+    而这里的目的只是"拿到一个干净目录"，换名字同样达到目的，没必要让整个交付失败。
+    """
+    try:
+        shutil.rmtree(path)
+        return path
+    except OSError as exc:
+        log.warning("clean_dir_rmtree_failed", path=str(path), error=str(exc))
+        fresh = path.with_name(f"{path.name}-{int(time.time() * 1000) % 100000}")
+        shutil.rmtree(fresh, ignore_errors=True)
+        return fresh
+
+
 def clean_dir_for(store: StateStore) -> Path:
-    return store.run_dir.parent / f"{store.run_id}-dod"
+    """干净副本目录。
+
+    带时间戳后缀：每次 DoD 都用一个全新的目录，**不需要先删旧的**。
+    原因很实际——某些环境有安全删除守卫，一次删几千个文件会被拦下并中断整个流程；
+    而这里的目的只是"拿到一个干净目录"，换个新名字同样达到目的。
+    """
+    stamp = int(time.time() * 1000) % 1_000_000
+    return store.run_dir.parent / f"{store.run_id}-dod-{stamp}"
 
 
 async def verify_dod(

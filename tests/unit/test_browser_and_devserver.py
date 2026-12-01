@@ -17,7 +17,9 @@ from devagent.tools.browser import BrowserArgs, BrowserTool
 def _ctx(tmp_path: Path) -> ToolContext:
     workspace = tmp_path / "ws"
     workspace.mkdir()
-    return ToolContext(run_id="browser-test", workspace=workspace, dry_run=False)
+    # run_id 用目录名：浏览器会话按 run_id 缓存，测试之间必须隔离，
+    # 否则会拿到上一个事件循环里的 page（跨 loop 复用必炸）
+    return ToolContext(run_id=tmp_path.name, workspace=workspace, dry_run=False)
 
 
 async def test_browser_rejects_non_loopback(tmp_path: Path) -> None:
@@ -136,6 +138,76 @@ def test_browser_really_renders(tmp_path: Path) -> None:
         assert shot.ok, shot.summary
         shot_path = Path(str(shot.data["path"]))
         assert shot_path.exists()  # noqa: ASYNC240 - 一次路径检查可忽略
+        await close_sessions()
+
+    try:
+        asyncio.run(scenario())
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+async def test_browser_validates_required_fields(tmp_path: Path) -> None:
+    """参数不全时给出明确错误，而不是让 Playwright 抛个看不懂的异常。"""
+    tool = BrowserTool()
+    ctx = _ctx(tmp_path)
+    for args in (
+        BrowserArgs(action="click"),
+        BrowserArgs(action="fill", selector="#x"),
+        BrowserArgs(action="text"),
+        BrowserArgs(action="assert_text", selector="#x"),
+        BrowserArgs(action="wait_for"),
+        BrowserArgs(action="open"),
+    ):
+        result = await tool(args, ctx)
+        assert not result.ok, args
+        assert result.code.value == "INVALID_ARGS"
+
+
+def test_resource_limits_from_env(monkeypatch) -> None:
+    from devagent.sandbox.watchdog import ResourceLimits
+
+    monkeypatch.setenv("DEVAGENT_MAX_MEMORY_MB", "512")
+    monkeypatch.setenv("DEVAGENT_MAX_PROCESSES", "64")
+    limits = ResourceLimits.from_env()
+    assert limits.max_memory_mb == 512
+    assert limits.max_processes == 64
+
+
+def test_resource_limits_ignore_bad_values(monkeypatch) -> None:
+    from devagent.sandbox.watchdog import ResourceLimits
+
+    monkeypatch.setenv("DEVAGENT_MAX_MEMORY_MB", "not-a-number")
+    assert ResourceLimits.from_env().max_memory_mb == 2048
+
+
+@pytest.mark.integration
+def test_browser_assert_text_failure_is_reported(tmp_path: Path) -> None:
+    """断言失败必须返回 ok=False 并带出实际文本，否则 agent 不知道差在哪。"""
+    import asyncio
+    import subprocess
+
+    from devagent.core.dod import _free_port
+    from devagent.tools.browser import close_sessions
+
+    ctx = _ctx(tmp_path)
+    page = tmp_path / "p.html"
+    page.write_text("<div id='t'>actual</div>", encoding="utf-8")
+    port = _free_port()
+    server = subprocess.Popen(
+        ["python3", "-m", "http.server", str(port), "--directory", str(tmp_path)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    tool = BrowserTool()
+
+    async def scenario() -> None:
+        await tool(BrowserArgs(action="open", url=f"http://127.0.0.1:{port}/p.html"), ctx)
+        result = await tool(
+            BrowserArgs(action="assert_text", selector="#t", value="expected"), ctx
+        )
+        assert not result.ok
+        assert "actual" in result.summary
         await close_sessions()
 
     try:

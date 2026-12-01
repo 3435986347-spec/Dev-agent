@@ -48,8 +48,11 @@ class Attempt(BaseModel):
     steps: int = 0
     duration_s: float = 0.0
     tokens: int = 0
+    cost_usd: float = 0.0
+    cost_known: bool = False
     reason: str = ""
     checks: dict[str, bool] = Field(default_factory=dict)
+    language: str | None = None
 
 
 class TaskOutcome(BaseModel):
@@ -215,8 +218,11 @@ class EvalRunner:
                         steps=single.steps,
                         duration_s=single.duration_s,
                         tokens=single.tokens,
+                        cost_usd=single.cost_usd,
+                        cost_known=single.cost_known,
                         reason=single.reason,
                         checks=single.checks,
+                        language=single.language,
                     )
                 )
             outcome = _aggregate(path.stem, attempts)
@@ -587,6 +593,8 @@ def _aggregate(task_id: str, attempts: list[Attempt]) -> TaskOutcome:
     last = attempts[-1]
     representative = passed[-1] if passed else last
     reasons = "；".join(sorted({a.reason for a in attempts if a.reason}))
+    # 成本按所有尝试累加（钱是真花掉的），tokens 也累加
+    total_cost = round(sum(a.cost_usd for a in attempts), 6)
     return TaskOutcome(
         task_id=task_id,
         status=status,
@@ -594,9 +602,12 @@ def _aggregate(task_id: str, attempts: list[Attempt]) -> TaskOutcome:
         run_id=last.run_id,
         steps=representative.steps,
         duration_s=representative.duration_s,
-        tokens=representative.tokens,
+        tokens=sum(a.tokens for a in attempts),
+        cost_usd=total_cost,
+        cost_known=all(a.cost_known for a in attempts) and bool(attempts),
         dod={},
         checks=last.checks,
+        language=last.language or next((a.language for a in attempts if a.language), None),
         attempts=attempts,
     )
 

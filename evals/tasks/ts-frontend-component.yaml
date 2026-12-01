@@ -8,14 +8,18 @@ requirement: |
   - `npm run build` 产物输出到 `dist/`；
   - 带 vitest 测试（至少 4 个用例）和 README（安装/运行/测试三节）。
 
-  服务启动方式写成 `.devagent/serve.json`：
-  `{"cmd": "npx --yes serve dist -l $PORT", "health_path": "/", "smoke_path": "/"}`
+  服务启动方式写成 `.devagent/serve.json`。注意两点：
+  1. 不要用 `npx serve`：沙箱里没有网络，下载不到这个包；
+  2. **先构建再起服务**：DoD 的干净副本不包含 `dist/`（构建产物不入库），
+     所以启动命令要自己 `npm run build`：
+  `{"cmd": "npm run build && python3 -m http.server $PORT --directory dist", "health_path": "/", "smoke_path": "/"}`
 language: typescript
 
 expect:
   test_command: "npm test --silent"
   dev_server:
-    cmd: "npx --yes serve dist -l $PORT"
+    # 干净副本里没有 dist/，所以启动命令自己构建（见需求里的说明）
+    cmd: "npm run build && python3 -m http.server $PORT --directory dist"
     health_path: "/"
     smoke_path: "/"
 
