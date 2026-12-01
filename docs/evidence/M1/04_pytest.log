@@ -1,0 +1,54 @@
+# 2026-12-01 14:14:13 | commit: no-repo
+$ uv run pytest tests/unit -q --cov
+........................................................................ [ 48%]
+........................................................................ [ 97%]
+...                                                                      [100%]
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.12.14-final-0 _______________
+
+Name                                    Stmts   Miss Branch BrPart  Cover
+-------------------------------------------------------------------------
+src/devagent/__init__.py                    1      0      0      0   100%
+src/devagent/cli.py                       128    128     28      0     0%
+src/devagent/core/__init__.py               0      0      0      0   100%
+src/devagent/core/bootstrap.py             68     10     14      4    76%
+src/devagent/core/budget.py                94      8     24      5    89%
+src/devagent/core/context.py               46      1      0      0    98%
+src/devagent/core/events.py                67      7     16      4    87%
+src/devagent/core/jsonschema.py            39      0     18      1    98%
+src/devagent/core/machine.py               96      7     24      4    91%
+src/devagent/core/phases/__init__.py       16      0      0      0   100%
+src/devagent/core/phases/clarify.py        46     13     12      5    66%
+src/devagent/core/phases/common.py         86     18     26      5    78%
+src/devagent/core/phases/deliver.py        53     20     16      6    57%
+src/devagent/core/phases/design.py         44     12     10      4    67%
+src/devagent/core/phases/fix.py            61      3     18      4    91%
+src/devagent/core/phases/implement.py      58     11     18      7    76%
+src/devagent/core/phases/plan.py           38      6     12      5    78%
+src/devagent/core/phases/review.py         58      6     18      3    88%
+src/devagent/core/phases/verify.py         61      8     16      5    83%
+src/devagent/core/redact.py                33      0     14      0   100%
+src/devagent/core/repomap.py               72      7     28      3    90%
+src/devagent/core/report.py                33      2      4      1    92%
+src/devagent/core/state.py                100      6     20      4    92%
+src/devagent/core/types.py                164      0      0      0   100%
+src/devagent/errors.py                     26      3      0      0    88%
+src/devagent/llm/__init__.py                0      0      0      0   100%
+src/devagent/llm/base.py                   57      0      6      3    95%
+src/devagent/llm/fixtures.py               56      6     22      3    86%
+src/devagent/llm/mock.py                   46      5      8      3    85%
+src/devagent/llm/openai_compat.py         157     25     40      9    81%
+src/devagent/llm/pricing.py                39      2     10      2    92%
+src/devagent/llm/replay.py                 30      1      2      0    97%
+src/devagent/llm/structured.py            134      8     46      7    92%
+src/devagent/logging_setup.py              12      0      2      0   100%
+src/devagent/roles/registry.py             44      0      8      0   100%
+src/devagent/roles/schemas.py             102      1      2      1    98%
+src/devagent/tools/base.py                 42      1      2      1    95%
+src/devagent/tools/dryrun.py               45      1      0      0    98%
+src/devagent/tools/fs.py                  189     20     52     12    87%
+src/devagent/tools/registry.py             74     13     18      3    80%
+-------------------------------------------------------------------------
+TOTAL                                    2515    359    554    114    83%
+147 passed in 5.90s
+exit=0

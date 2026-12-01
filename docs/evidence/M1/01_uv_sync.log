@@ -1,0 +1,6 @@
+# 2026-12-01 12:30:57 | git: no-repo
+$ uv sync --all-extras
+Resolved 48 packages in 13ms
+Checked 47 packages in 6ms
+$ uv run python -c 'import sys; print(sys.version)'
+3.12.14 (main, Sep  1 2026, 14:09:38) [Clang 22.1.3 ]

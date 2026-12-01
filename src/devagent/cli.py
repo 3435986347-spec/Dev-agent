@@ -1,0 +1,291 @@
+"""命令行入口。
+
+退出码约定（脚本与 CI 依赖它，不要随意改）：
+    0  成功（done）
+    2  需要人工（blocked）
+    3  失败（failed）
+    1  参数/配置错误
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from devagent import __version__
+from devagent.core.bootstrap import DEFAULT_PROMPTS_DIR, create_run, resume_run
+from devagent.core.events import read_events
+from devagent.core.machine import StateMachine
+from devagent.core.phases import build_handlers
+from devagent.core.state import StateStore, list_runs
+from devagent.core.types import Budget, Phase, RunMode, RunState
+from devagent.errors import DevAgentError
+from devagent.logging_setup import configure_logging
+
+app = typer.Typer(add_completion=False, help="DevAgent：从自然语言需求到可运行项目")
+console = Console()
+
+EXIT_CODES: dict[Phase, int] = {Phase.DONE: 0, Phase.BLOCKED: 2, Phase.FAILED: 3}
+
+
+def _parse_phase(value: str | None) -> Phase | None:
+    if value is None:
+        return None
+    try:
+        return Phase(value)
+    except ValueError as exc:
+        raise typer.BadParameter(f"未知阶段: {value}") from exc
+
+
+def _print_summary(state: RunState) -> None:
+    table = Table(title=f"run {state.run_id}", show_header=False, box=None)
+    table.add_row("状态", f"[bold]{state.phase.value}[/bold]")
+    table.add_row("模式", state.mode.value)
+    table.add_row("步数", str(state.step))
+    tokens = (
+        f"{state.usage.total_tokens}"
+        f"（prompt {state.usage.prompt_tokens} / completion {state.usage.completion_tokens}）"
+    )
+    table.add_row("tokens", tokens)
+    table.add_row("成本", f"${state.usage.cost_usd:.6f}")
+    table.add_row("LLM 调用", str(state.usage.calls))
+    table.add_row("修复轮次", f"{state.fix_round}/{state.budget.max_fix_rounds}")
+    if state.dod:
+        dod = "  ".join(
+            f"{key}={'通过' if value is True else '未通过' if value is False else '未验证'}"
+            for key, value in state.dod.items()
+        )
+        table.add_row("DoD", dod)
+    if state.last_error:
+        table.add_row("最后错误", state.last_error[:200])
+    console.print(table)
+
+
+async def _execute(
+    *,
+    requirement: str | None,
+    run_id: str | None,
+    resume: bool,
+    runs_root: Path,
+    provider: str,
+    dry_run: bool,
+    budget: Budget,
+    stop_after: Phase | None,
+    interactive: bool,
+    force: bool,
+    prompts_dir: Path,
+) -> RunState:
+    mode = RunMode.DRY_RUN if dry_run else RunMode.REAL
+    asker = (lambda question: typer.prompt(question)) if interactive else None
+
+    if resume:
+        assert run_id is not None
+        ctx, state = await resume_run(
+            run_id=run_id,
+            runs_root=runs_root,
+            provider_kind=provider,
+            prompts_dir=prompts_dir,
+            interactive=interactive,
+            asker=asker,
+            force=force,
+        )
+    else:
+        assert requirement is not None
+        ctx, state = await create_run(
+            requirement=requirement,
+            runs_root=runs_root,
+            provider_kind=provider,
+            mode=mode,
+            budget=budget,
+            prompts_dir=prompts_dir,
+            interactive=interactive,
+            asker=asker,
+        )
+
+    machine = StateMachine(
+        ctx,
+        build_handlers(ctx),
+        max_phase_retries=state.budget.max_phase_retries,
+        stop_after=stop_after,
+    )
+    return await machine.run(state)
+
+
+@app.command()
+def run(
+    requirement: str = typer.Argument(..., help="自然语言需求"),
+    provider: str = typer.Option("mock", help="mock / deepseek / openai / replay"),
+    dry_run: bool = typer.Option(
+        True, "--dry-run/--no-dry-run", help="dry-run 用模拟工具；真实执行需要沙箱（M2）"
+    ),
+    max_steps: int = typer.Option(120, help="最大步数"),
+    budget_cost: float = typer.Option(3.0, help="成本上限（美元）"),
+    max_tokens: int = typer.Option(1_500_000, help="token 上限"),
+    stop_after: str | None = typer.Option(None, help="在该阶段完成后停下（便于演示中断恢复）"),
+    runs_dir: Path = typer.Option(Path("runs"), help="运行产物目录"),
+    interactive: bool = typer.Option(False, "--interactive", help="澄清阶段向用户提问"),
+    log_level: str = typer.Option("WARNING", help="日志级别"),
+) -> None:
+    """启动一次新的开发任务。"""
+    configure_logging(log_level)
+    if not dry_run:
+        console.print(
+            "[red]真实执行需要沙箱，M2 尚未完成。[/red]\n"
+            "现在可用：`--dry-run`（模拟工具），"
+            "或 `--provider deepseek --dry-run`（真模型 + 模拟工具）。"
+        )
+        raise typer.Exit(code=1)
+
+    budget = Budget(max_steps=max_steps, max_cost_usd=budget_cost, max_tokens=max_tokens)
+    try:
+        state = asyncio.run(
+            _execute(
+                requirement=requirement,
+                run_id=None,
+                resume=False,
+                runs_root=runs_dir,
+                provider=provider,
+                dry_run=dry_run,
+                budget=budget,
+                stop_after=_parse_phase(stop_after),
+                interactive=interactive,
+                force=False,
+                prompts_dir=DEFAULT_PROMPTS_DIR,
+            )
+        )
+    except DevAgentError as exc:
+        console.print(f"[red]启动失败：{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    _print_summary(state)
+    console.print(f"产物目录：{runs_dir / state.run_id}")
+    raise typer.Exit(code=EXIT_CODES.get(state.phase, 3))
+
+
+@app.command()
+def resume(
+    run_id: str = typer.Argument(..., help="要恢复的 run id"),
+    provider: str = typer.Option("mock", help="mock / deepseek / openai / replay"),
+    dry_run: bool = typer.Option(True, "--dry-run/--no-dry-run"),
+    stop_after: str | None = typer.Option(None),
+    runs_dir: Path = typer.Option(Path("runs")),
+    interactive: bool = typer.Option(False, "--interactive"),
+    force: bool = typer.Option(False, "--force", help="工作区指纹不一致时仍继续"),
+    log_level: str = typer.Option("WARNING"),
+) -> None:
+    """从中断处恢复一次运行。"""
+    configure_logging(log_level)
+    try:
+        state = asyncio.run(
+            _execute(
+                requirement=None,
+                run_id=run_id,
+                resume=True,
+                runs_root=runs_dir,
+                provider=provider,
+                dry_run=dry_run,
+                budget=Budget(),
+                stop_after=_parse_phase(stop_after),
+                interactive=interactive,
+                force=force,
+                prompts_dir=DEFAULT_PROMPTS_DIR,
+            )
+        )
+    except DevAgentError as exc:
+        console.print(f"[red]恢复失败：{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    _print_summary(state)
+    raise typer.Exit(code=EXIT_CODES.get(state.phase, 3))
+
+
+@app.command()
+def status(
+    run_id: str = typer.Argument(...),
+    runs_dir: Path = typer.Option(Path("runs")),
+) -> None:
+    """查看某次运行的状态。"""
+    try:
+        state = StateStore(runs_dir, run_id).load()
+    except DevAgentError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    _print_summary(state)
+
+    artifacts = sorted(p.name for p in (runs_dir / run_id / "artifacts").glob("*"))
+    if artifacts:
+        console.print("\n[bold]产物[/bold]：" + "、".join(artifacts))
+
+
+@app.command()
+def replay(
+    run_id: str = typer.Argument(...),
+    runs_dir: Path = typer.Option(Path("runs")),
+    tail: int = typer.Option(0, help="只看最后 N 条"),
+    as_json: bool = typer.Option(False, "--json", help="输出原始 JSON 行"),
+) -> None:
+    """按序号回放事件流（只读，不重新调模型）。"""
+    path = runs_dir / run_id / "events.jsonl"
+    if not path.exists():
+        console.print(f"[red]找不到事件流：{path}[/red]")
+        raise typer.Exit(code=1)
+
+    events = read_events(path)
+    if tail:
+        events = events[-tail:]
+    if as_json:
+        for event in events:
+            console.print(event.model_dump_json())
+        return
+
+    table = Table("seq", "phase", "step", "kind", "摘要")
+    for event in events:
+        payload = event.payload
+        summary = (
+            payload.get("summary")
+            or payload.get("decision")
+            or payload.get("tool")
+            or payload.get("error")
+            or payload.get("reason")
+            or ""
+        )
+        table.add_row(
+            str(event.seq), event.phase.value, str(event.step), event.kind.value, str(summary)[:80]
+        )
+    console.print(table)
+
+
+@app.command("list")
+def list_command(runs_dir: Path = typer.Option(Path("runs"))) -> None:
+    """列出所有运行。"""
+    runs = list_runs(runs_dir)
+    if not runs:
+        console.print("暂无运行记录")
+        return
+    table = Table("run_id", "phase", "steps", "tokens")
+    for run_id in runs:
+        try:
+            state = StateStore(runs_dir, run_id).load()
+        except DevAgentError:
+            continue
+        table.add_row(run_id, state.phase.value, str(state.step), str(state.usage.total_tokens))
+    console.print(table)
+
+
+@app.command()
+def version() -> None:
+    """打印版本。"""
+    console.print(json.dumps({"devagent": __version__}))
+
+
+def main() -> None:
+    app()
+
+
+if __name__ == "__main__":
+    main()

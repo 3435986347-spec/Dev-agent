@@ -1,0 +1,5 @@
+# 2026-12-01 14:14:12 | commit: no-repo
+$ uv run mypy src/devagent/core src/devagent/llm
+pyproject.toml: note: unused section(s): module = ['respx.*']
+Success: no issues found in 30 source files
+exit=0

@@ -1,0 +1,316 @@
+# 里程碑与验收命令
+
+> 铁律：**每个里程碑结束时必须实际运行验收命令并贴出输出**，全部通过才进下一个。
+> 验收输出留存到 `docs/evidence/M<N>/`（命令 + stdout + stderr + 退出码），报告里引用文件路径，不靠记忆。
+> 若某项因环境缺失无法验证，写 `SKIP(原因)` 并说明恢复条件 —— **skip 不计为通过**。
+
+---
+
+## 总览
+
+| 里程碑 | 主题 | 出口标准（一句话） | 预计产出文件数 |
+|---|---|---|---|
+| M0 | 设计方案 | 用户确认 | 3 份文档 |
+| M1 | 内核 | mock 模型下走完全流程 + 中断可恢复 + 单测绿 | ~25 |
+| M2 | 工具层 + 沙箱 | Local 后端真执行、越界被拒、超时被 kill | ~20 |
+| M3 | Python 端到端 | 一个真实 Python 项目从零跑到 DoD 全绿 | ~10 |
+| M4 | 多语言 | TypeScript + Java 各跑通一个项目 | ~14 |
+| M5 | 修复 + 审查闭环 | 带 bug 项目自动修好且未改测试 | ~8 |
+| M6 | 评测 + 报告 | ≥5 任务结果 + ACCEPTANCE.md | ~10 |
+
+---
+
+## M0 · 设计方案（当前）
+
+**交付物**
+- `ARCHITECTURE.md`（架构、接口、状态机、安全、风险）
+- `ASSUMPTIONS.md`（16 条假设 + 环境探测记录）
+- `docs/MILESTONES.md`（本文件）
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+ls -la ARCHITECTURE.md ASSUMPTIONS.md docs/MILESTONES.md README.md
+grep -c '^## ' ARCHITECTURE.md          # 章节完整性
+grep -n 'mermaid' ARCHITECTURE.md | wc -l  # 图表数量（应为 3）
+```
+
+**预期**：四份文件存在；ARCHITECTURE 含 19 个一级章节、3 张 Mermaid 图。
+
+**出口**：你说"确认"或提出修改。**未确认不动一行代码。**
+
+---
+
+## M1 · 内核（状态机 / LLM 抽象 / 工具接口 / 事件 / 预算）
+
+**范围**
+- `pyproject.toml` + `uv.lock`（依赖锁版本）
+- `core/types.py` `state.py` `machine.py` `budget.py` `events.py` `context.py` `redact.py`
+- `core/phases/*.py` 八个 handler（**此阶段只做"流程骨架"**：用 mock 数据走通阶段，不接真工具）
+- `llm/base.py` `openai_compat.py` `mock.py` `replay.py` `structured.py` `pricing.py`
+- `tools/base.py` `registry.py`（接口 + schema 生成 + 参数校验，**不实现具体工具**）
+- `cli.py`：`run / resume / replay / status / languages`（`run` 支持 `--provider mock --dry-run`）
+- `prompts/` 六份角色提示词 + 两份 shared
+- `tests/unit/`：状态机转移、预算、事件序号、结构化输出降级、脱敏
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+# 1) 环境与依赖
+uv sync --all-extras
+uv run python -c "import devagent; print(devagent.__version__)"
+
+# 2) 静态检查
+uv run ruff check src tests
+uv run mypy src/devagent/core src/devagent/llm
+
+# 3) 单元测试（无网络、无沙箱）
+uv run pytest tests/unit -q
+
+# 4) mock 全流程：应依次经过 clarify→design→plan→implement→verify→review→deliver→done
+uv run devagent run "做一个 Python CLI 待办工具，带 pytest" --provider mock --dry-run
+
+# 5) 事件回放可重建状态
+uv run devagent status <run_id>
+uv run devagent replay <run_id> --tail 5
+
+# 6) 中断恢复：跑到 implement 时 kill，再 resume
+uv run devagent run "..." --provider mock --stop-after implement
+uv run devagent resume <run_id> --provider mock
+```
+
+**通过标准**
+- ruff 0 error；mypy 0 error（core/llm 严格模式）
+- pytest 全绿，覆盖率 ≥ 70%（core 模块 ≥ 85%）
+- 第 4 步退出码 0，`runs/<id>/state.json` 的 `phase == "done"`，`events.jsonl` 里 8 个阶段各至少一条 `phase_entered`
+- 第 6 步 `resume` 从 `implement` 续跑并到 `done`，且 `events.jsonl` 的 `seq` 连续无缺口
+- 故意注入坏 JSON 的单测能观察到 `llm_degraded` 事件（三层降级生效）
+
+**风险点**：mypy 严格模式对 Pydantic v2 的 `model_json_schema()` 返回 `dict[str, Any]` 会有噪音，必要时用 `TypedDict` 收口而不是 `# type: ignore`。
+
+---
+
+## M2 · 工具层与沙箱
+
+**范围**
+- `sandbox/local.py`（本机实跑）、`sandbox/docker.py`（实现 + 无 docker 时 skip）、`pathguard.py` `limits.py` `policy.py`
+- `tools/`：`fs.py` `patch.py` `search.py` `shell.py` `git.py` `pkg.py` `testrunner.py` `http.py`（`browser.py` `docs.py` 可在 M4/M5 补）
+- `policies/default.yaml`
+- `tests/integration/`：真执行、越界、超时、截断、路径含空格
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+# 1) 后端探测：应报告 local 可用、docker 不可用（本机事实）
+uv run devagent sandbox doctor
+
+# 2) 真执行
+uv run devagent sandbox exec -- "python3 -c 'import sys; print(sys.version.split()[0])'"
+
+# 3) 集成测试
+uv run pytest tests/integration -q -rs     # -rs 显示 skip 原因
+
+# 4) 越界写入必须被拒（期望 exit!=0 且 stderr 含 DENIED）
+uv run devagent sandbox write --path "../outside.txt" --content x || echo "DENIED as expected"
+
+# 5) 超时必须被 kill（期望 ~2s 返回，timed_out=true）
+time uv run devagent sandbox exec --timeout 2 -- "sleep 30"
+
+# 6) 精确补丁：old_string 不唯一时必须报 AMBIGUOUS_MATCH 且不落盘
+uv run devagent tool fs_edit --path demo.py --old "x = 1" --new "x = 2"
+```
+
+**通过标准**
+- 第 1 步输出表格：`local: OK` / `docker: MISSING (install Docker Desktop)` —— 如实反映
+- 第 2 步打印 `3.13.12`（或本机版本）
+- 集成测试：local 用例全绿；docker 用例 `SKIP: docker not available`（不计通过，明确记录）
+- 第 4 步被拒；第 5 步 2s 内返回且 `timed_out=true`，无残留 `sleep` 进程（`pgrep -f "sleep 30"` 为空）
+- 第 6 步不落盘（文件 sha256 未变）
+- 路径含空格的专项测试通过（A4）
+
+---
+
+## M3 · Python 端到端跑通
+
+**范围**
+- 八个阶段 handler 接上真工具与真角色
+- `verify-dod` 干净环境校验
+- `evals/tasks/py-fastapi-todo.yaml` + `evals/runner.py`
+- 首次真实 LLM 调用（需密钥）
+
+**前置**：`DEVAGENT_LLM_API_KEY` / `DEVAGENT_LLM_BASE_URL` / `DEVAGENT_LLM_MODEL` 已设置。
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+uv run devagent run "做一个待办事项 Web 应用：FastAPI 提供 /items 增删查改，\
+静态页面能列出/添加/勾选，数据存 sqlite，带 pytest 测试和 README" \
+  --budget-cost 2.0
+
+# 取出 run_id 后做干净环境校验
+uv run devagent verify-dod <run_id>
+
+# 独立复核（不信 agent 的自述）
+cd runs/<run_id>/workspace
+uv run pytest -q
+uv run python -c "import app.main" && echo IMPORT_OK
+git log --oneline | head -10
+```
+
+**通过标准**
+- `devagent run` 退出码 0，`state.phase == done`
+- `verify-dod` 的 `dod.json` 五项（install/build/test/run/readme）全 true
+- 独立 `pytest -q` 全绿（≥5 个测试）
+- `report.md` 含步数、耗时、token、成本
+- 评测 `py-fastapi-todo` 加权得分 ≥ 0.8
+
+**这是整个项目的第一个"真交付"**：从一句需求到一个能 `pytest` 绿的仓库。若此关不过，M4 无意义。
+
+---
+
+## M4 · 多语言配置 + 两门语言实跑
+
+**范围**
+- `languages/` 11 份配置（python/javascript/typescript/java/go/rust/c/cpp/csharp/sql/shell）
+- `lang/registry.py` `probe.py`：探测 + 版本校验 + `languages verify` 子命令
+- 实跑 **TypeScript/Node 22** 与 **Java 17/Maven**（本机齐备）
+- Go/Rust/C#：配置写入，`verified: false`，verify 明确报 `toolchain missing`
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+# 1) 配置校验 + 工具链探测（应如实区分 ok / missing）
+uv run devagent languages list --verify
+
+# 2) TypeScript 项目
+uv run devagent run "用 TypeScript + Express 写一个 API：GET /health 返回 ok，\
+POST/GET /items 内存 CRUD，带 vitest + supertest 测试，README 说明启动方式"
+
+# 3) Java 项目
+uv run devagent run "用 Java 17 + Spring Boot 写一个 REST 服务：GET /health 返回 {\"status\":\"ok\"}，\
+GET /items 返回列表，带 JUnit 测试，Maven 构建"
+
+# 4) 独立复核
+cd runs/<ts_id>/workspace && npm ci && npm test
+cd runs/<java_id>/workspace && mvn -q -B test
+```
+
+**通过标准**
+- `languages list --verify` 输出 11 行，其中 python/javascript/typescript/java/c/cpp/shell/sql 为 `ok`，go/rust/csharp 为 `missing` 并附安装提示
+- TS 项目：`npm ci && npm test` 绿，`/health` 返回 200
+- Java 项目：`mvn -q test` 绿，`/health` 返回 `{"status":"ok"}`
+- 两个项目的 `dod.json` 全绿
+- 评测 `ts-express-items`、`java-spring-rest` 得分 ≥ 0.8
+- **核心代码中 `grep -rn "== \"python\"" src/` 结果为空**（验证"语言即数据"没被破坏）
+
+---
+
+## M5 · 调试修复与代码审查闭环
+
+**范围**
+- `fix` 阶段：错误签名归一化、根因分析（Debugger）、换策略表、git 回滚
+- `review` 阶段：Reviewer 出 `review.json`，blocker 级 finding 回退 implement
+- `evals/tasks/bugfix-py-broken.yaml`：预置 3 个 bug 的仓库
+- 经验沉淀写回 `memory/experiences.jsonl`
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+# 1) 修复任务
+uv run devagent run --task evals/tasks/bugfix-py-broken.yaml
+
+# 2) 复核：测试绿 + 测试文件未被改动
+cd runs/<run_id>/workspace
+uv run pytest -q
+git diff --stat -- tests/     # 必须为空
+
+# 3) 审查报告
+uv run devagent review <run_id>
+cat runs/<run_id>/artifacts/review.json | python3 -m json.tool
+
+# 4) 经验沉淀
+tail -3 memory/experiences.jsonl
+```
+
+**通过标准**
+- 修复前 `pytest` 至少 2 个失败（`docs/evidence/M5/before.log` 留存）
+- 修复后 `pytest` 全绿
+- `git diff -- tests/` 为空（**未通过改测试作弊**）
+- `review.json` 通过 schema 校验，`verdict ∈ {pass, pass_with_nits}`
+- `experiences.jsonl` 新增 ≥1 条，且 `verified_by` 指向真实通过的 `test_run`
+- 人为构造"同一错误重复 3 次"的用例，能观察到换策略动作（事件里有 `strategy_switch`）
+
+---
+
+## M6 · 评测集与验收报告
+
+**范围**
+- 6 个评测任务（见 ARCHITECTURE §15.2）
+- `evals/runner.py`：串行执行、端口池、三态结果、指标汇总
+- `reports/ACCEPTANCE.md`：评测结果、已知限制、后续路线图
+
+**验收命令**
+
+```bash
+cd "/Users/mingzhang.huang/developer/coding agent"
+
+uv run devagent evals run --all --report reports/ACCEPTANCE.md
+cat reports/ACCEPTANCE.md
+```
+
+**通过标准**
+- 6 个任务全部有结果（`pass` / `fail` / `skip(原因)`），skip 必须写原因
+- 至少 4 个 `pass`（含 `py-fastapi-todo`、`bugfix-py-broken`）
+- 报告含：通过率、每任务步数/耗时/token/成本、已知限制（至少含 R1 无 Docker、R9 缺工具链、R11 macOS rlimit）
+- 报告含后续路线图（Docker 化、embedding 记忆、并发评测、成本优化）
+
+---
+
+## 汇报模板（每个里程碑结束都用这个格式）
+
+```
+### M<N> 汇报
+
+**完成了什么**
+- （文件清单 + 一句话职责）
+
+**验证证据**
+$ <命令>
+<真实输出，原样粘贴，含退出码>
+
+**遇到的问题与处理**
+- 现象 → 根因 → 处理 → 是否留下回归测试
+
+**下一步**
+- （下一里程碑第一件事）
+```
+
+---
+
+## 证据留存约定
+
+```
+docs/evidence/
+  M0/  files.txt
+  M1/  01_uv_sync.log  02_ruff.log  03_mypy.log  04_pytest.log
+       05_mock_run.log  06_resume.log
+  M2/  01_doctor.log  02_exec.log  03_pytest_integration.log
+       04_deny.log  05_timeout.log  06_ambiguous.log
+  M3/  01_run.log  02_dod.log  03_independent_pytest.log  04_report.md
+  M4/  01_languages.log  02_ts_run.log  03_java_run.log  04_independent.log
+  M5/  00_before.log  01_run.log  02_after.log  03_review.json
+  M6/  ACCEPTANCE.md  <task_id>/run.log
+```
+
+每条日志头部记录：`date` / `git rev-parse --short HEAD` / 命令原文。这样"这个结论是哪次代码跑的"永远可追溯。

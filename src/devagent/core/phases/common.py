@@ -1,0 +1,163 @@
+"""阶段共用的渲染与工具函数。
+
+放在一处的原因：spec/design/plan 的 Markdown 形状要稳定（测试与人工都要读），
+散落在各阶段里迟早写歪。
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from devagent.core.context import RunContext
+from devagent.core.repomap import build_repomap
+from devagent.core.types import Failure, PlanTask, RunState
+from devagent.roles.schemas import DesignDoc, PlanDoc, SpecDoc
+
+
+def tail(text: str, lines: int = 30, chars: int = 3000) -> str:
+    chunk = "\n".join(text.strip().splitlines()[-lines:])
+    return chunk[-chars:]
+
+
+def render_spec_md(spec: SpecDoc, requirement: str) -> str:
+    scope_in = "\n".join(f"- {item}" for item in spec.scope_in) or "- （未指定）"
+    scope_out = "\n".join(f"- {item}" for item in spec.scope_out) or "- （无）"
+    acceptance = "\n".join(f"- {item}" for item in spec.acceptance) or "- （未指定）"
+    assumptions = "\n".join(f"- {item}" for item in spec.assumptions) or "- （无）"
+    return (
+        f"# 规格：{spec.goal}\n\n"
+        f"## 原始需求\n\n> {requirement.strip()}\n\n"
+        f"## 目标\n\n{spec.goal}\n\n"
+        f"## 范围\n\n### 做\n\n{scope_in}\n\n### 不做\n\n{scope_out}\n\n"
+        f"## 验收标准\n\n{acceptance}\n\n"
+        f"## 假设\n\n{assumptions}\n"
+    )
+
+
+def render_design_md(design: DesignDoc) -> str:
+    modules = "\n".join(
+        f"### {m.name}\n\n- 职责：{m.responsibility}\n- 文件：{', '.join(m.files)}"
+        for m in design.modules
+    )
+    interfaces = "\n".join(f"- `{i.kind}`：{i.spec}" for i in design.interfaces)
+    tests = "\n".join(
+        f"- [{t.level}] {t.target}：{'; '.join(t.cases)}" for t in design.test_plan
+    )
+    risks = "\n".join(f"- {r.risk} → {r.mitigation}" for r in design.risks)
+    stack = "，".join(
+        f"{key}={value}"
+        for key, value in design.stack.model_dump().items()
+        if value
+    )
+    return (
+        "# 设计\n\n"
+        f"## 技术栈\n\n{stack}\n\n"
+        f"## 模块\n\n{modules}\n\n"
+        f"## 接口\n\n{interfaces}\n\n"
+        f"## 测试计划\n\n{tests}\n\n"
+        f"## 风险\n\n{risks}\n"
+    )
+
+
+def render_plan_md(plan: PlanDoc) -> str:
+    lines = ["# 任务计划\n"]
+    for task in plan.tasks:
+        deps = f"（依赖 {', '.join(task.deps)}）" if task.deps else ""
+        lines.append(
+            f"## {task.id} {task.title}{deps}\n\n"
+            f"- 目标：{task.goal}\n"
+            f"- 文件：{', '.join(task.files)}\n"
+            f"- 验收：`{task.acceptance}`\n"
+        )
+    return "\n".join(lines)
+
+
+def validate_dag(tasks: list[PlanTask]) -> str | None:
+    """返回错误信息，None 表示合法（无重复 id、依赖存在、无环）。"""
+    ids = [task.id for task in tasks]
+    if len(ids) != len(set(ids)):
+        return f"任务 id 重复: {ids}"
+    known = set(ids)
+    for task in tasks:
+        missing = [dep for dep in task.deps if dep not in known]
+        if missing:
+            return f"{task.id} 依赖了不存在的任务: {missing}"
+
+    indegree = {task.id: len(task.deps) for task in tasks}
+    children: dict[str, list[str]] = {task.id: [] for task in tasks}
+    for task in tasks:
+        for dep in task.deps:
+            children[dep].append(task.id)
+    queue = [task_id for task_id, degree in indegree.items() if degree == 0]
+    visited = 0
+    while queue:
+        current = queue.pop()
+        visited += 1
+        for child in children[current]:
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                queue.append(child)
+    if visited != len(tasks):
+        cycle = [task_id for task_id, degree in indegree.items() if degree > 0]
+        return f"任务依赖存在环: {cycle}"
+    return None
+
+
+def build_failures(
+    suite: str, command: str, ok: bool, exit_code: int | None, output: str
+) -> list[Failure]:
+    if ok:
+        return []
+    return [
+        Failure(
+            name=suite,
+            command=command,
+            exit_code=exit_code,
+            signature=f"{suite}|exit={exit_code}",
+            output_tail=tail(output),
+        )
+    ]
+
+
+def repo_map_for(ctx: RunContext, max_chars: int = 5000) -> str:
+    return build_repomap(ctx.workspace, max_chars=max_chars)
+
+
+def file_excerpts(ctx: RunContext, paths: list[str], per_file: int = 2500) -> str:
+    """读取任务相关文件的片段。只读前 N 字符，避免把大文件整个塞进上下文。"""
+    chunks: list[str] = []
+    root = ctx.workspace.resolve()
+    for relative in paths[:4]:
+        try:
+            target = (root / relative).resolve()
+        except OSError:
+            continue
+        if not target.is_relative_to(root) or not target.is_file():
+            continue
+        try:
+            text = target.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        body = text[:per_file]
+        suffix = "…（已截断）" if len(text) > per_file else ""
+        chunks.append(f"### {relative}\n```\n{body}{suffix}\n```")
+    return "\n\n".join(chunks) if chunks else "（这些文件还不存在）"
+
+
+def state_brief(state: RunState) -> str:
+    done = [t.id for t in state.plan if t.status == "done"]
+    pending = [t.id for t in state.pending_tasks()]
+    return (
+        f"- 当前阶段：{state.phase.value}\n"
+        f"- 已完成任务：{done or '无'}\n"
+        f"- 待办任务：{pending or '无'}\n"
+        f"- 修复轮次：{state.fix_round}/{state.budget.max_fix_rounds}\n"
+        f"- 预算用量：{state.usage.total_tokens} tokens / ${state.usage.cost_usd:.4f}\n"
+    )
+
+
+def workspace_has_code(workspace: Path) -> bool:
+    code_suffixes = {".py", ".js", ".ts", ".java", ".go", ".rs", ".c", ".cpp", ".cs"}
+    return any(
+        path.is_file() and path.suffix in code_suffixes for path in workspace.rglob("*")
+    )

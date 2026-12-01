@@ -1,0 +1,99 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "devagent"
+version = "0.1.0"
+description = "自主软件开发 Agent：从自然语言需求到可运行、可测试的软件项目"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+dependencies = [
+  "pydantic>=2.7",
+  "pydantic-settings>=2.2",
+  "httpx>=0.27",
+  "tenacity>=8.3",
+  "structlog>=24.1",
+  "typer>=0.12",
+  "rich>=13.7",
+  "pyyaml>=6.0",
+  "fastapi>=0.111",
+  "uvicorn>=0.30",
+]
+
+[project.scripts]
+devagent = "devagent.cli:main"
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.2",
+  "pytest-asyncio>=0.23",
+  "pytest-cov>=5.0",
+  "respx>=0.21",
+  "ruff>=0.5",
+  "mypy>=1.10",
+  "types-PyYAML>=6.0",
+]
+browser = ["playwright>=1.44"]
+symbols = ["tree-sitter>=0.23"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/devagent"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC", "S", "BLE"]
+ignore = [
+  "S101",  # assert 在测试与守卫里是正常的
+  "S603",  # subprocess 调用是本项目核心能力，参数已白名单化
+  "S607",  # 允许部分可执行文件路径
+  "B008",  # typer 的 Option(...) 默认值是惯用写法
+  # 中文正文里的全角标点（，：（））会被判为"歧义 Unicode"，属系统性误报
+  "RUF001",
+  "RUF002",
+  "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "N"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+no_implicit_optional = true
+strict_equality = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["structlog.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+# basetemp 固定在工作区内：本机沙箱运行时禁止写 /var/folders，且临时产物可留查
+addopts = "-ra --strict-markers --basetemp=.pytest-tmp"
+markers = [
+  "integration: 需要真实沙箱或真实命令的测试",
+  "docker: 需要 Docker 的测试（缺失时 skip）",
+  "slow: 耗时较长的测试",
+]
+
+[tool.coverage.run]
+source = ["src/devagent"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]

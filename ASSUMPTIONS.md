@@ -1,0 +1,77 @@
+# ASSUMPTIONS
+
+> 规则：信息不足时先做合理假设并记在这里继续推进，不空等。
+> 每条含 **假设 / 依据 / 若不成立的影响 / 何时验证 / 状态**。
+> 状态：`active`（当前生效）｜`confirmed`（用户已确认）｜`revoked`（已推翻）
+
+| # | 假设 | 依据 | 若不成立的影响 | 验证时点 | 状态 |
+|---|---|---|---|---|---|
+| A1 | 沙箱默认后端用 **Local 受限子进程**，Docker 后端同时实现但标 `unverified` | 本机 `docker` 命令不存在（已探测）+ 用户 2026-12-01 确认 | 若必须强隔离，M2 需延期到 Docker 就绪 | M2 开始时 | **confirmed** |
+| A2 | M1–M2 用 **Mock/Replay Provider** 完成验证；M3 起接 **DeepSeek**（OpenAI 兼容） | 本机无任何密钥 + 用户确认选 DeepSeek | 若无密钥，M3 无法真跑，只能停在"内核+工具" | M3 开始前 | **confirmed** |
+| A3 | 运行时声明 `requires-python >= 3.11`，**实跑版本钉死 CPython 3.12.14**（`.python-version` = 3.12） | M1 实测：`uv lock` 自动选中 3.12.14 而非探测到的 3.13.12；3.12 的 wheel 覆盖比 3.13 更稳 | 若必须支持 3.13，需重跑全量依赖与测试 | M1 已验，CI 时补 3.11 | **confirmed** |
+| A4 | 仓库根路径含空格（`developer/coding agent`）可接受，用 `pathlib` + 显式引号处理 | 工作区已固定为该路径 | 若某工具链对空格敏感，需迁到无空格路径 | M2 专项测试 | active |
+| A5 | 文档、提示词、CLI 输出用**中文**；代码标识符、日志字段、JSON key 用**英文** | 当前中文交互环境 | 无（纯风格约定） | 持续 | active |
+| A6 | M4 实跑语言 = **TypeScript/Node 22** + **Java 17/Maven**；Go/Rust/C# 只写配置并标 `verified: false` | 本机 node/npm/java/mvn 齐备，go/cargo/dotnet 缺失（已探测）+ 用户确认 | 若你要求 M4 必须含 Go，则需先 `brew install go` | M4 开始前 | **confirmed** |
+| A7 | 单机串行执行评测（10 核 / 16 GB），不并发 | 已探测硬件 | 并发可缩短评测时间，但引入端口/CPU 竞争与 flaky | M6 | active |
+| A8 | 评测判定全部**离线可复现**：本地 stub 服务 + 固定端口池 8000-8099，不依赖公网 | 避免 flaky，且 CI 无网也能跑 | 若需真实第三方 API，评测将不稳定 | M6 | active |
+| A9 | 默认 **非交互模式**（`--non-interactive`），策略 `ask` 降级为 `deny`；交互模式才真提问 | CI/自动化友好；避免长任务卡死等人 | 交互模式下体验差异需文档说明 | M1 | active |
+| A10 | 默认预算：120 step / 1.5M token / 3600s / $3.0 / 连续失败 4 次 / 修复 3 轮 | 经验值，可被 CLI 覆盖 | 预算过低会让复杂任务 early stop；过高会烧钱 | M3 实测后调参 | active |
+| A11 | SQL / Shell 视为"脚本类"：无 `build`，测试用 `sqlite3` 冒烟 + `bash -n`（shellcheck 缺失则 skip） | 本机 sqlite3 有、shellcheck 无 | 脚本类质量门偏弱 | M4 | active |
+| A12 | 前端进度页零构建（原生 HTML + JS + SSE），不引 Node 构建链 | 需求只要"简单页面" | 若后续要复杂交互，需引入前端框架 | M6 | active |
+| A13 | 不引入 Agent 框架（LangGraph/CrewAI/AutoGen），自研内核 | 需要显式状态机 + 事件溯源 + 多沙箱后端；框架控制流隐式，恢复与调试成本高 | 若后续要复杂多 Agent 协作，需自建更多编排逻辑 | M1 起 | **confirmed** |
+| A14 | LLM 接入走 **OpenAI 兼容协议**（`/v1/chat/completions`），不绑定厂商 SDK | 兼容 DeepSeek/vLLM/Ollama/官方，换模型只改配置 | 若某厂商有专有特性（如 cache 控制），需单独适配 | M3 | active |
+| A15 | 单任务产物落在 `runs/<run_id>/workspace/`，`runs/` 加入 `.gitignore` | 避免仓库膨胀；产物可单独打包 | 若需版本化产物，另建 `examples/` 目录 | M3 | active |
+| A16 | 精确依赖版本在 M1 写入 `uv.lock` 并提交，M0 不写死版本号 | M0 阶段写死版本号等于编造，且未经验证 | 无 | M1 | active |
+
+---
+
+## 环境探测记录（2026-12-01，用于支撑上述假设）
+
+```
+OS        : macOS 27.2.1, arm64, 10 核 / 16 GB
+Python    : 3.13.12 (另有 3.12 于 ~/.local/bin)
+uv        : 0.13.10
+Docker    : 未安装            ← 决定 A1
+ripgrep   : 未安装            ← 决定"rg 优先 + Python 兜底"
+Node/npm  : v22.22.2 / 10.9.7 ← 支撑 A6
+Java/Mvn  : OpenJDK 17.0.20.1 / Maven 3.9.16 ← 支撑 A6
+clang     : Apple clang 21.0.0
+sqlite3   : 3.54.0
+go/cargo/dotnet/shellcheck/gradle/cmake : 均缺失 ← 支撑 A6、A11
+LLM 密钥   : OPENAI/DEEPSEEK/MOONSHOT/DASHSCOPE/AZURE 全部未设置 ← 决定 A2
+PyPI      : 可达（HTTP 200，约 8s）
+磁盘      : 可用 185 GB
+```
+
+---
+
+## 用户已确认的决定（2026-12-01）
+
+| 决定 | 结论 | 影响 |
+|---|---|---|
+| 模型端点 | **DeepSeek**（`https://api.deepseek.com/v1`，OpenAI 兼容） | `OpenAICompatProvider` 默认 base_url；密钥经 `DEVAGENT_LLM_API_KEY` 注入 |
+| 沙箱默认后端 | **Local 兜底 + Docker 同写** | M2 以 Local 为验收对象；Docker 后端标 `unverified`，装 Docker 后零改动切换 |
+| M4 语言 | **TypeScript + Java** | 本机工具链齐备，M4 无需额外安装 |
+| M0 验收 | **批准，进入 M1** | 设计基线冻结，偏离需在 ARCHITECTURE 追加决策行 |
+
+---
+
+## M1 第 1 批已完成的实测事实（2026-12-01）
+
+- `uv lock` 解析 **48** 个包，`uv sync --all-extras` 安装 **47** 个，全部成功。
+- 锁定版本（节选，全量见 `uv.lock`）：
+  `pydantic 2.14.4` / `httpx 0.29.0` / `tenacity 9.2.1` / `structlog 26.1.0` /
+  `typer 0.29.3` / `rich 15.0.0` / `fastapi 0.165.0` / `uvicorn 0.55.0` /
+  `pytest 9.2.0` / `pytest-asyncio 1.5.0` / `respx 0.23.1` / `ruff 0.17.6` /
+  `mypy 2.4.1` / `playwright 1.65.2` / `tree-sitter 0.27.0`
+- 运行时：`CPython 3.12.14`，已用 `.python-version`（`3.12`）钉死。
+- 导入冒烟通过：`pydantic, httpx, structlog, typer, yaml, fastapi`。
+- 注意：`pytest 9` / `mypy 2` / `starlette 1.x` 均为较新的大版本，M1 写测试与类型注解时以实测为准，不沿用旧版记忆。
+
+---
+
+## 变更记录
+
+| 日期 | 变更 |
+|---|---|
+| 2026-12-01 | 初版 16 条假设；用户确认模型/沙箱/M4 语言三项决定，A1/A2/A3/A6/A13 置为 `confirmed`；A3 由 3.13 修正为 3.12.14（实测结果） |

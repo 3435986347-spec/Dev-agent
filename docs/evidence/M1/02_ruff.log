@@ -1,0 +1,4 @@
+# 2026-12-01 14:14:12 | commit: no-repo
+$ uv run ruff check src tests
+All checks passed!
+exit=0
