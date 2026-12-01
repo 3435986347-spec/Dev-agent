@@ -78,11 +78,6 @@ uv run devagent doctor
 uv run devagent sandbox backends
 uv run python scripts/verify_sandbox.py --backend local
 
-# 体检与沙箱
-uv run devagent doctor
-uv run devagent sandbox backends
-uv run python scripts/verify_sandbox.py --backend local
-
 # 沙箱与工具手工验证
 uv run devagent sandbox doctor
 uv run devagent sandbox exec --timeout-s 2 "sleep 30"          # → 2s 内被杀，无残留
