@@ -131,7 +131,10 @@ class FilePatch(Strict):
 
 
 class PatchPlan(Strict):
-    files: list[FilePatch] = Field(min_length=1)
+    # 允许为空：勘察/验证类任务本来就不需要改文件。
+    # 早先要求 min_length=1，模型面对"无需改动"的任务只能编一个空补丁，
+    # 结果被校验拦住，连试几次后把整个 implement 阶段拖进 blocked。
+    files: list[FilePatch] = Field(default_factory=list)
     notes: str = ""
 
 

@@ -248,6 +248,9 @@ class RunState(BaseModel):
     error_signatures: dict[str, int] = Field(default_factory=dict)
     fix_round: int = 0
     deps_installed: bool = False
+    green_commit: str | None = None
+    test_hashes: dict[str, str] = Field(default_factory=dict)
+    last_fix: FixRecord | None = None
     dod: dict[str, bool | None] = Field(default_factory=dict)
     workspace_fingerprint: str = ""
     created_at: datetime = Field(default_factory=utcnow)
@@ -262,6 +265,17 @@ class RunState(BaseModel):
 
     def pending_tasks(self) -> list[PlanTask]:
         return [t for t in self.plan if t.status != "done"]
+
+
+class FixRecord(BaseModel):
+    """一次修复尝试。只有被 VerifyPhase 验证通过后才会写成经验。"""
+
+    signature: str
+    hypothesis: str
+    fix_plan: list[str] = Field(default_factory=list)
+    files: list[str] = Field(default_factory=list)
+    verified: bool = False
+    verify_evidence: str = ""
 
 
 class Failure(BaseModel):

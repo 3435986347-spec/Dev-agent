@@ -1,0 +1,4 @@
+# 2026-12-01 16:58:19
+$ uv run pytest tests/integration/test_fix_rollback.py -q
+...                                                                      [100%]
+3 passed in 1.83s

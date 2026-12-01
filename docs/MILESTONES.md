@@ -342,42 +342,79 @@ cd runs/<java_run>/workspace && mvn -B test && git log --oneline
 
 ---
 
-## M5 · 调试修复与代码审查闭环
+## M5 · 调试修复与代码审查闭环 — ✅ 已完成
 
-**范围**
-- `fix` 阶段：错误签名归一化、根因分析（Debugger）、换策略表、git 回滚
-- `review` 阶段：Reviewer 出 `review.json`，blocker 级 finding 回退 implement
-- `evals/tasks/bugfix-py-broken.yaml`：预置 3 个 bug 的仓库
-- 经验沉淀写回 `memory/experiences.jsonl`
+**实际范围**
+- `core/tasks.py`：任务文件（`--task`）——需求 + 预置工作区 + 期望，**并提交一次基线**
+- `core/experiences.py`：经验沉淀 `memory/experiences.jsonl`（只写"被验证过"的修复）
+- `core/rollback.py`：绿点回滚（`git reset --hard`），由策略升级第 4 档触发
+- `FixPhase`：四档策略**真正执行**（换提示 / 换工具 / 缩范围 / 回滚 / 转人工）
+- `DeliverPhase`：两道硬闸门——测试文件被改动 → 禁止交付；review 判 fail → 禁止交付
+- `devagent review <run_id>`：查看审查结论
+- `evals/tasks/bugfix-py-broken.yaml`：预置 3 个缺陷的仓库
 
-**验收命令**
+**验收命令（实测通过的原文）**
 
 ```bash
 cd "/Users/mingzhang.huang/developer/coding agent"
+set -a; source .env; set +a
 
-# 1) 修复任务
-uv run devagent run --task evals/tasks/bugfix-py-broken.yaml
+# 1) 修复任务（真实运行）
+uv run devagent run --task evals/tasks/bugfix-py-broken.yaml \
+  --provider deepseek --no-dry-run --max-steps 50
 
 # 2) 复核：测试绿 + 测试文件未被改动
 cd runs/<run_id>/workspace
-uv run pytest -q
-git diff --stat -- tests/     # 必须为空
+uv run --no-sync pytest -q
+git diff $(git rev-list --max-parents=0 HEAD) HEAD -- tests/    # 必须为空
+cd -
 
-# 3) 审查报告
+# 3) 审查结论
 uv run devagent review <run_id>
-cat runs/<run_id>/artifacts/review.json | python3 -m json.tool
 
 # 4) 经验沉淀
-tail -3 memory/experiences.jsonl
+tail -2 memory/experiences.jsonl
+
+# 5) 策略升级（回滚）
+uv run pytest tests/integration/test_fix_rollback.py -q
 ```
 
-**通过标准**
-- 修复前 `pytest` 至少 2 个失败（`docs/evidence/M5/before.log` 留存）
-- 修复后 `pytest` 全绿
-- `git diff -- tests/` 为空（**未通过改测试作弊**）
-- `review.json` 通过 schema 校验，`verdict ∈ {pass, pass_with_nits}`
-- `experiences.jsonl` 新增 ≥1 条，且 `verified_by` 指向真实通过的 `test_run`
-- 人为构造"同一错误重复 3 次"的用例，能观察到换策略动作（事件里有 `strategy_switch`）
+**实测结果（2026-12-01，证据见 `docs/evidence/M5/`）**
+
+| 检查 | 结果 |
+|---|---|
+| 修复前 | **5 failed, 4 passed**（`01_before.log`） |
+| 修复后 | **9 passed**，`phase=done`，11 步 / 10 次调用 / 52,507 tokens / 0 轮修复 |
+| `git diff <baseline> HEAD -- tests/` | **0 行**（未改测试） |
+| git 历史 | 基线 + 4 次任务提交，信息形如 `feat(T2): div 除零改抛 ValueError` |
+| `review.json` | `verdict=pass_with_nits`，4 条 finding，0 个 blocker |
+| `experiences.jsonl` | 已新增，`verified_by = "test_run:test exit=0 run=20261201-164858-594e"` |
+| 策略升级 | 3 个集成测试：重复 4 次 → 真回滚（HEAD 回到绿点、任务重开、错误改动被撤销）；首次 → 只换提示 |
+| 全量质量门 | **289 passed / 1 skipped**，ruff、mypy 零告警，覆盖率 77% |
+
+**M5 过程中发现并修掉的缺陷**
+
+| # | 现象 | 根因 | 修法 |
+|---|---|---|---|
+| 1 | **`--task` 完全没生效**（工作区是模型从需求文本从零写的） | `_execute` 收到 `task` 但没转发给 `create_run`（字符串替换静默失效） | 显式转发；并**校验基线提交是否真的建立**，否则报错 |
+| 2 | "`git diff -- tests/` 为空"假通过 | 基线提交没建起来，diff 比的是 T1→HEAD | 预置时 `git init/add/commit` 逐步校验退出码；记录测试文件哈希 |
+| 3 | 改测试骗通过只能靠人眼看 | 没有机器可执行的防线 | `DeliverPhase.can_enter` 比对测试文件哈希，改动即禁止交付 |
+| 4 | 修 bug 任务连续失败 4 次后 blocked | 规划出"勘察现状"这类**不需要改文件**的任务，而 `PatchPlan.files` 要求 ≥1 项 | 允许空补丁（视为"无需改动"）；规划提示词区分"空仓库"与"已有代码" |
+| 5 | 经验沉淀可能被污染 | 没有"必须验证过"的约束 | 只有 `VerifyPhase` 全绿时才写，`verified_by` 指向那次真实 test_run |
+
+**偏差记录（设计 → 实现）**
+1. **`devagent review <run_id>` 是"查看器"而不是"重跑审查"**：重跑要再花一次模型调用，而结论已经存在
+   `review.json` 里。命令读文件并渲染表格，退出码按 verdict 区分（fail → 2）。
+2. **回滚直接调沙箱执行 `git reset --hard`**，不走模型可见的 `git` 工具——那个工具明确禁止 `--hard`。
+   回滚是系统动作，必须可审计：每次都写 `strategy_switch` 事件（含 target/reopened）。
+3. **经验按"签名精确匹配 → 同语言 → 无"三级查找**：精确命中优先，否则同语言的其他经验也当参考，
+   因为同类坑（pythonpath、@types/node）往往签名不同但根因同源。
+
+**已知缺口**
+- 经验只写不清理：`experiences.jsonl` 会一直增长，M6 需要加"失效经验淘汰"（例如签名对应的坑已修进 pitfalls）。
+- 回滚只回到"最近一次全绿"，没有"回到某个任务之前"的细粒度回滚。
+- 没有真实触发过 `switch_tool` / `narrow_scope` 两档（只在单测里覆盖）；要触发需要构造一个
+  "改法对了但工具用错"的连续失败，成本较高，留到 M6 评测里观察。
 
 ---
 

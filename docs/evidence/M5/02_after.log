@@ -1,0 +1,30 @@
+# 2026-12-01 16:58:17 | commit: 51b6bf8
+# run: 20261201-165451-8a7d（修复后）
+
+$ devagent status
+                        run 20261201-165451-8a7d                        
+ 状态      done                                                         
+ 模式      real                                                         
+ 步数      11                                                           
+ tokens    52507（prompt 43600 / completion 8907）                      
+ 成本      $0.000000                                                    
+ LLM 调用  10                                                           
+ 修复轮次  0/3                                                          
+ DoD       install=通过  build=通过  test=通过  run=未验证  readme=通过 
+
+产物：deliverable.json、design.json、design.md、dod.json、plan.json、plan.md、re
+port.md、review.json、spec.md、verify.json
+
+$ cd workspace && uv run --no-sync pytest -q
+.........                                                                [100%]
+9 passed in 0.01s
+
+$ git log --oneline
+80c20c6 feat(T5): 补 README「测试」小节
+dbb9c42 feat(T3): clamp 区间截断
+09760d0 feat(T2): div 除零改抛 ValueError
+b407727 feat(T1): 修复 add 为加法并跑通 add 用例
+9bb0a8f chore: 初始状态（含失败测试）
+
+$ git diff <baseline> HEAD -- tests/   # 必须为空
+diff 行数: 0

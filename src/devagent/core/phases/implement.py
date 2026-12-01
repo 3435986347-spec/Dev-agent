@@ -92,6 +92,12 @@ class ImplementPhase:
             )
 
         task.status = "done"
+        if not applied:
+            self.ctx.emit(
+                EventKind.DECISION,
+                state,
+                {"decision": "task_no_change", "task": task.id, "notes": plan.notes[:200]},
+            )
         await self._commit(state, task, step)
         remaining = state.pending_tasks()
         self.ctx.emit(

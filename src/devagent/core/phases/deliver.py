@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from devagent.core.context import RunContext
 from devagent.core.dod import DoDChecker, clean_dir_for
+from devagent.core.tasks import test_file_hashes
 from devagent.core.types import EventKind, GuardResult, Phase, PhaseOutcome, RunState
-from devagent.roles.schemas import ReadmeDoc
+from devagent.roles.schemas import ReadmeDoc, ReviewReport
 
 
 class DeliverPhase:
@@ -22,8 +23,40 @@ class DeliverPhase:
         self.ctx = ctx
 
     async def can_enter(self, state: RunState) -> GuardResult:
-        if not self.ctx.store.artifact_exists("review.json"):
+        # 测试完整性闸门：预置的测试文件被改动过，一律禁止交付。
+        # 这是"改测试骗通过"的机器可执行防线，不依赖人工看 diff。
+        if state.test_hashes:
+            current = test_file_hashes(self.ctx.workspace)
+            changed = [
+                path
+                for path, digest in state.test_hashes.items()
+                if current.get(path) != digest
+            ]
+            if changed:
+                self.ctx.emit(
+                    EventKind.ERROR,
+                    state,
+                    {"where": "test_integrity", "changed": changed},
+                )
+                return GuardResult(
+                    ok=False,
+                    reason=f"测试文件被修改，禁止交付: {changed}",
+                    hint="把测试文件恢复原状（改动必须落在实现里），再重新验证",
+                )
+
+        raw = self.ctx.read_artifact("review.json")
+        if not raw:
             return GuardResult(ok=False, reason="缺少 review.json，无法交付")
+        try:
+            report = ReviewReport.model_validate_json(raw)
+        except Exception as exc:  # noqa: BLE001
+            return GuardResult(ok=False, reason=f"review.json 不合法: {exc}")
+        if report.verdict == "fail":
+            # 安全网：review 判 fail 时绝不允许进入交付
+            return GuardResult(
+                ok=False,
+                reason=f"审查未通过（{len(report.blockers)} 个 blocker），禁止交付",
+            )
         return GuardResult(ok=True)
 
     async def run(self, state: RunState) -> PhaseOutcome:

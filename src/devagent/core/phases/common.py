@@ -194,6 +194,10 @@ async def apply_patch_plan(
     errors: list[str] = []
     tool_ctx = ctx.tool_ctx()
 
+    if not plan.files:
+        # 无需改动的任务（勘察、验证）是合法的，不算失败
+        return True, [], []
+
     for patch in plan.files:
         result: ToolResult
         if patch.content is not None:

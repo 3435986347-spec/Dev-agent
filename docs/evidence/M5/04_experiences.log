@@ -1,0 +1,9 @@
+# 2026-12-01 16:58:19
+$ tail -2 memory/experiences.jsonl
+{
+  "id": "af120843d6b9",
+  "signature": "exit=2|tests/test_calc.py: ImportError while importing test module '<path> agent/runs/20261201-164858-594e/workspace/tests/test_calc.py'.",
+  "root_cause": "环境/配置类失败：`calc.py` 位于仓库根目录，而 `tests/` 下没有 `__init__.py`，pytest 默认的 prepend 导入模式只把测试文件所在目录（`tests/`）插入 sys.path，不会把仓库根加入；同时命令用了 `uv run --no-sync`，项目不会被安装进环境，且无 pytest 的 pythonpath 配置，因此 `import calc` 找不到模块——测试文件导入名与文件名本身是一致的，不是代码逻辑错，也不是测试写错。",
+  "verified_by": "test_run:test exit=0 run=20261201-164858-594e",
+  "run_id": "20261201-164858-594e"
+}

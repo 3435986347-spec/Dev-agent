@@ -1,0 +1,10 @@
+# 2026-12-01 16:48:52 | 修复前基线
+$ cd /tmp/m5-before && PYTHONPATH=. python -m pytest -q
+tests/test_calc.py:42: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_calc.py::test_add - assert -1 == 5
+FAILED tests/test_calc.py::test_add_floats - assert -0.1 == 0.3 ± 3.0e-07
+FAILED tests/test_calc.py::test_div_by_zero_raises_value_error - ZeroDivision...
+FAILED tests/test_calc.py::test_clamp_within_range - assert 0 == 5
+FAILED tests/test_calc.py::test_clamp_above_high - assert 0 == 10
+5 failed, 4 passed in 0.04s

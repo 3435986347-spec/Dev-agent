@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from devagent.core.budget import ErrorSigner, StrategyEscalator
 from devagent.core.context import RunContext
+from devagent.core.experiences import ExperienceStore, render_experiences
 from devagent.core.phases.common import (
     apply_patch_plan,
     file_excerpts,
@@ -18,8 +19,10 @@ from devagent.core.phases.common import (
     state_brief,
 )
 from devagent.core.phases.verify import load_failures
+from devagent.core.rollback import rollback_to_green
 from devagent.core.types import (
     EventKind,
+    FixRecord,
     GuardResult,
     Phase,
     PhaseOutcome,
@@ -35,6 +38,7 @@ class FixPhase:
         self.ctx = ctx
         self.signer = ErrorSigner()
         self.escalator = StrategyEscalator()
+        self.experiences = ExperienceStore()
 
     async def can_enter(self, state: RunState) -> GuardResult:
         if state.fix_round >= state.budget.max_fix_rounds:
@@ -66,6 +70,36 @@ class FixPhase:
                 progress=False,
             )
 
+        if action == "rollback":
+            state.fix_round += 1
+            step = self.ctx.begin_step(state)
+            result = await rollback_to_green(self.ctx, state)
+            self.ctx.emit(
+                EventKind.STRATEGY_SWITCH,
+                state,
+                {
+                    "signature": primary.signature,
+                    "action": action,
+                    "attempts": count,
+                    "ok": result.ok,
+                    "target": result.target,
+                    "reopened": result.reopened,
+                    "summary": result.summary,
+                },
+            )
+            if not result.ok:
+                return PhaseOutcome(
+                    next_phase=Phase.FIX,
+                    summary=f"回滚失败：{result.summary}",
+                    progress=False,
+                )
+            state.last_fix = None
+            return PhaseOutcome(
+                next_phase=Phase.IMPLEMENT,
+                summary=result.summary,
+                progress=True,
+            )
+
         state.fix_round += 1
         step = self.ctx.begin_step(state)
 
@@ -79,6 +113,7 @@ class FixPhase:
             f"- 该签名累计出现：{count} 次\n- 建议策略：{action}\n"
             f"- 已进行修复轮次：{state.fix_round}/{state.budget.max_fix_rounds}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
+            f"{self._experience_block(primary.signature)}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
             "请先定位根因，不要直接给代码。"
         )
@@ -110,6 +145,7 @@ class FixPhase:
             "## 修复步骤\n\n" + "\n".join(f"- {item}" for item in root_cause.fix_plan) + "\n\n"
             f"## 失败输出\n\n```\n{primary.output_tail}\n```\n\n"
             f"## 相关文件现状\n\n{file_excerpts(self.ctx, targets or [])}\n\n"
+            f"{self._action_hint(action)}"
             f"{language_pitfalls(self.ctx)}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
             "只修这一个问题。不要改测试文件。"
@@ -131,6 +167,12 @@ class FixPhase:
             self.ctx.emit(
                 EventKind.ERROR, state, {"where": "fix_apply", "error": error}
             )
+        state.last_fix = FixRecord(
+            signature=primary.signature,
+            hypothesis=root_cause.hypothesis,
+            fix_plan=list(root_cause.fix_plan),
+            files=applied,
+        )
         self.ctx.emit(
             EventKind.STRATEGY_SWITCH,
             state,
@@ -151,6 +193,31 @@ class FixPhase:
             artifacts=applied,
             progress=bool(applied),
         )
+
+    # ------------------------------------------------------------------ #
+    def _experience_block(self, signature: str) -> str:
+        language = self.ctx.language.id if self.ctx.language else None
+        items = self.experiences.search(signature=signature, language=language)
+        return render_experiences(items)
+
+    @staticmethod
+    def _action_hint(action: str) -> str:
+        hints = {
+            "retry_with_hint": (
+                "## 本次策略：换提示重试\n\n"
+                "上一次的修法没有生效。请重新读一遍失败输出，注意你上次可能漏看的那一行。\n\n"
+            ),
+            "switch_tool": (
+                "## 本次策略：换工具\n\n"
+                "上一次用 fs_edit 的精确补丁没成功。这次优先用 `fs_apply_diff` 提交 unified diff，"
+                "或直接给出完整的 `content`（整文件替换）。\n\n"
+            ),
+            "narrow_scope": (
+                "## 本次策略：缩小范围\n\n"
+                "只改**一个文件、一处逻辑**，把改动压到最小。不要顺手重构，不要动无关文件。\n\n"
+            ),
+        }
+        return hints.get(action, "")
 
     async def is_complete(self, state: RunState) -> GuardResult:
         if state.fix_round == 0:

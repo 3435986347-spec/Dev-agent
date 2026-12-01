@@ -13,6 +13,7 @@ from devagent.core.budget import BudgetTracker
 from devagent.core.context import RunContext
 from devagent.core.events import EventStore
 from devagent.core.state import StateStore, workspace_fingerprint
+from devagent.core.tasks import TaskSpec, seed_workspace, test_file_hashes
 from devagent.core.types import Budget, EventKind, RunMode, RunState
 from devagent.errors import ConfigError, WorkspaceMismatchError
 from devagent.lang.models import LanguageConfig
@@ -151,10 +152,20 @@ async def create_run(
     interactive: bool = False,
     asker: object | None = None,
     run_id: str | None = None,
+    task: TaskSpec | None = None,
 ) -> tuple[RunContext, RunState]:
     run_id = run_id or generate_run_id()
     store = StateStore(runs_root, run_id)
     state = store.create(requirement, mode=mode, budget=budget)
+
+    if task is not None:
+        seeded = await seed_workspace(task, store.workspace, run_id=run_id)
+        state.workspace_fingerprint = workspace_fingerprint(store.workspace)
+        if task.language:
+            state.language = task.language
+        state.test_hashes = test_file_hashes(store.workspace)
+        state.notes.append(f"task:{task.id}（预置 {len(seeded)} 个文件）")
+        store.save(state)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)
 
     sandbox: Sandbox | None = None

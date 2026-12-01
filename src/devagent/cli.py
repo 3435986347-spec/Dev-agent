@@ -81,6 +81,7 @@ def _print_summary(state: RunState) -> None:
 async def _execute(
     *,
     requirement: str | None,
+    task: object | None = None,
     run_id: str | None,
     resume: bool,
     runs_root: Path,
@@ -117,6 +118,7 @@ async def _execute(
             prompts_dir=prompts_dir,
             interactive=interactive,
             asker=asker,
+            task=task,  # type: ignore[arg-type]
         )
 
     machine = StateMachine(
@@ -133,7 +135,8 @@ async def _execute(
 
 @app.command()
 def run(
-    requirement: str = typer.Argument(..., help="自然语言需求"),
+    requirement: str = typer.Argument(None, help="自然语言需求（或改用 --task）"),
+    task: Path | None = typer.Option(None, "--task", help="任务文件（evals/tasks/*.yaml）"),
     provider: str = typer.Option("mock", help="mock / deepseek / openai / replay"),
     dry_run: bool = typer.Option(
         True, "--dry-run/--no-dry-run", help="dry-run 用模拟工具；真实执行需要沙箱（M2）"
@@ -149,11 +152,27 @@ def run(
     """启动一次新的开发任务。"""
     configure_logging(log_level)
 
+    from devagent.core.tasks import load_task
+
+    spec = None
+    if task is not None:
+        try:
+            spec = load_task(task)
+        except DevAgentError as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(code=1) from exc
+        requirement = spec.requirement
+        console.print(f"[dim]任务文件：{spec.id}（预置 {len(spec.workspace)} 个文件）[/dim]")
+    elif not requirement:
+        console.print("[red]必须给出需求文本，或用 --task 指定任务文件[/red]")
+        raise typer.Exit(code=1)
+
     budget = Budget(max_steps=max_steps, max_cost_usd=budget_cost, max_tokens=max_tokens)
     try:
         state = asyncio.run(
             _execute(
                 requirement=requirement,
+                task=spec,
                 run_id=None,
                 resume=False,
                 runs_root=runs_dir,
@@ -192,6 +211,7 @@ def resume(
         state = asyncio.run(
             _execute(
                 requirement=None,
+                task=None,
                 run_id=run_id,
                 resume=True,
                 runs_root=runs_dir,
@@ -492,6 +512,51 @@ def languages_list(
                 if not item.found and item.install_hint:
                     console.print(f"  · {item.name}: {item.install_hint}")
     raise typer.Exit(code=0)
+
+
+@app.command("review")
+def review_command(
+    run_id: str = typer.Argument(..., help="要查看审查结论的 run id"),
+    runs_dir: Path = typer.Option(Path("runs")),
+) -> None:
+    """查看某次运行的代码审查结论（读 artifacts/review.json，不重新调模型）。"""
+    path = runs_dir / run_id / "artifacts" / "review.json"
+    if not path.exists():
+        console.print(f"[red]找不到审查报告：{path}[/red]")
+        raise typer.Exit(code=1)
+
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        console.print(f"[red]review.json 不是合法 JSON: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    verdict = data.get("verdict", "?")
+    color = {"pass": "green", "pass_with_nits": "yellow", "fail": "red"}.get(verdict, "white")
+    console.print(f"结论：[{color}]{verdict}[/{color}]")
+    console.print(f"摘要：{data.get('summary', '')}")
+
+    findings = data.get("findings") or []
+    if not findings:
+        console.print("\n无 finding。")
+    else:
+        table = Table("严重度", "位置", "问题", "建议")
+        for item in findings:
+            location = item.get("file") or "-"
+            if item.get("line"):
+                location = f"{location}:{item['line']}"
+            table.add_row(
+                item.get("severity", "?"),
+                location,
+                str(item.get("issue", ""))[:60],
+                str(item.get("suggestion", ""))[:50],
+            )
+        console.print(table)
+
+    blockers = [f for f in findings if f.get("severity") == "blocker"]
+    if blockers:
+        console.print(f"\n[red]{len(blockers)} 个 blocker：必须回实现阶段修掉才能交付。[/red]")
+    raise typer.Exit(code=0 if verdict != "fail" else 2)
 
 
 def main() -> None:

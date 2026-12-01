@@ -4,12 +4,13 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M4 已完成（11 门语言配置 + 2 门 agent 实跑）**
+> **当前状态：M5 已完成（修复与审查闭环）**
 > 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、14 个工具、沙箱、策略引擎、干净环境 DoD 校验、
-> 11 份语言配置与工具链探测均已落地。**268 个测试通过**（含 45 个真实执行的集成测试），覆盖率 78%。
+> 11 份语言配置、任务文件、经验沉淀、绿点回滚均已落地。
+> **289 个测试通过**（含 48 个真实执行的集成测试），覆盖率 77%。
 >
-> 已用 DeepSeek 真实跑通四个任务：Python CLI 计算器（22 测试）、FastAPI 待办 Web 应用（21 测试）、
-> **TypeScript 库（9 测试）**、**Java Maven 项目（5 测试）**，全部 DoD 全绿、有 git 提交历史。
+> 已用 DeepSeek 真实跑通五个任务：Python CLI 计算器、FastAPI 待办 Web 应用、TypeScript 库、
+> Java Maven 项目、**预置 3 个缺陷的 bugfix 仓库**（修复后测试全绿且 `tests/` 零改动）。
 
 ## 现在能看什么
 
@@ -45,6 +46,12 @@ cd runs/<run_id>/workspace && uv run --no-sync pytest -q && git log --oneline
 # 不烧钱的干跑（真实文件工具 + 模拟 shell/测试/git）
 uv run devagent run "做一个 Python CLI 计算器" --dry-run
 
+# 修复类任务：预置失败测试的仓库，让 agent 修到全绿
+uv run devagent run --task evals/tasks/bugfix-py-broken.yaml \
+  --provider deepseek --no-dry-run --max-steps 50
+uv run devagent review <run_id>        # 查看审查结论（读 review.json）
+tail -2 memory/experiences.jsonl       # 经验沉淀
+
 # 语言配置：列出 11 门语言并探测本机工具链
 uv run devagent languages list
 uv run devagent languages list --verify
@@ -70,6 +77,11 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 |---|---|---|
 | `local`（本机默认） | 路径收敛、env 白名单、临时 HOME、进程组超时 kill、输出上限、命令/网络策略 | **防手滑**，不防恶意代码 |
 | `docker`（需安装） | 容器隔离、只读 rootfs、默认 `--network none`、内存/CPU/pids 上限 | **防恶意** |
+
+交付前有两道机器可执行的硬闸门（不依赖人工看 diff）：
+
+1. **测试完整性**：预置测试文件的 sha256 在任务开始时记录，交付前比对；被改动即禁止交付；
+2. **审查结论**：`review.json` 的 `verdict=fail` 时禁止进入交付阶段。
 
 `local` 后端**明确不承诺**以下能力，不要用它执行不可信代码：
 

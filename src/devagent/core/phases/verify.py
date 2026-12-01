@@ -9,7 +9,9 @@ import json
 
 from devagent.core.budget import ErrorSigner
 from devagent.core.context import RunContext
+from devagent.core.experiences import Experience, ExperienceStore
 from devagent.core.phases.common import tail
+from devagent.core.rollback import current_commit
 from devagent.core.types import (
     EventKind,
     Failure,
@@ -118,6 +120,9 @@ class VerifyPhase:
             },
         )
 
+        if not failures:
+            await self._record_green(state)
+
         if failures:
             return PhaseOutcome(
                 next_phase=Phase.FIX,
@@ -129,6 +134,39 @@ class VerifyPhase:
             summary="验证通过（build/test/lint 全部退出码 0）"
             + ("，但为 dry-run 模拟结果" if simulated else ""),
             artifacts=["verify.json"],
+        )
+
+    async def _record_green(self, state: RunState) -> None:
+        """全绿时记绿点，并把上一轮修复写成经验（只在被验证通过后才写）。"""
+        commit = await current_commit(self.ctx)
+        if commit:
+            state.green_commit = commit
+            self.ctx.emit(
+                EventKind.DECISION, state, {"decision": "green_point", "commit": commit}
+            )
+
+        record = state.last_fix
+        if record is None or record.verified:
+            return
+        evidence = f"test_run:test exit=0 run={state.run_id}"
+        record.verified = True
+        record.verify_evidence = evidence
+        store = ExperienceStore()
+        store.append(
+            Experience(
+                id=Experience.make_id(record.signature, state.run_id),
+                signature=record.signature,
+                language=self.ctx.language.id if self.ctx.language else None,
+                root_cause=record.hypothesis,
+                fix="；".join(record.fix_plan) or "；".join(record.files),
+                verified_by=evidence,
+                run_id=state.run_id,
+            )
+        )
+        self.ctx.emit(
+            EventKind.DECISION,
+            state,
+            {"decision": "experience_saved", "signature": record.signature[:120]},
         )
 
     async def is_complete(self, state: RunState) -> GuardResult:
