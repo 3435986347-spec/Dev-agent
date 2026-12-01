@@ -942,25 +942,27 @@ coding agent/                      # 仓库根（注意：路径含空格，见 
 │   ├── MILESTONES.md              # 里程碑 + 验收命令 + 证据
 │   ├── adr/                       # 关键决策记录（每个决策一个文件）
 │   └── evidence/                  # 各里程碑验收输出留存
-├── src/devagent/
-│   ├── __init__.py  __main__.py  cli.py  config.py  errors.py
+├── src/devagent/                  # ✅ = M1 已实现，其余为后续里程碑计划
+│   ├── __init__.py  cli.py  errors.py  logging_setup.py        ✅
 │   ├── core/
-│   │   ├── types.py  state.py  machine.py  budget.py  events.py
-│   │   ├── context.py  repomap.py  memory.py  redact.py
-│   │   └── phases/  clarify.py design.py plan.py implement.py verify.py fix.py review.py deliver.py
+│   │   ├── types.py  state.py  events.py  budget.py            ✅
+│   │   ├── machine.py  context.py  repomap.py  redact.py       ✅
+│   │   ├── jsonschema.py  report.py  bootstrap.py              ✅
+│   │   ├── memory.py  config.py                                （M5）
+│   │   └── phases/  clarify design plan implement verify fix review deliver + common.py  ✅
 │   ├── llm/
-│   │   ├── base.py  openai_compat.py  mock.py  replay.py  structured.py  pricing.py
+│   │   ├── base.py  openai_compat.py  mock.py  replay.py       ✅
+│   │   ├── structured.py（含 LLMClient）  pricing.py  fixtures.py  ✅
 │   ├── roles/
-│   │   ├── registry.py  schemas.py  orchestrator.py architect.py coder.py tester.py debugger.py reviewer.py
+│   │   ├── registry.py  schemas.py                             ✅
 │   ├── tools/
-│   │   ├── base.py  registry.py
-│   │   ├── fs.py patch.py search.py shell.py git.py pkg.py testrunner.py http.py browser.py docs.py human.py
-│   ├── sandbox/
-│   │   ├── base.py  docker.py  local.py  pathguard.py  limits.py  policy.py  redact.py
-│   ├── lang/
-│   │   ├── registry.py  probe.py  models.py
-│   ├── server/  app.py  sse.py
-│   └── web/     index.html  app.js  style.css
+│   │   ├── base.py  registry.py  fs.py  dryrun.py              ✅
+│   │   ├── search.py shell.py git.py pkg.py testrunner.py       （M2）
+│   │   ├── http.py browser.py docs.py human.py                  （M2/M4）
+│   ├── sandbox/  base.py docker.py local.py pathguard.py limits.py policy.py  （M2）
+│   ├── lang/     registry.py probe.py models.py                （M4）
+│   ├── server/   app.py sse.py                                 （M6）
+│   └── web/      index.html app.js style.css                   （M6）
 ├── languages/   python.yaml javascript.yaml typescript.yaml java.yaml go.yaml rust.yaml c.yaml cpp.yaml csharp.yaml sql.yaml shell.yaml
 ├── policies/    default.yaml
 ├── prompts/
@@ -1075,6 +1077,9 @@ sequenceDiagram
 | M4 | 多语言（TS + Java 实跑） | 两个非 Python 项目跑通；`languages verify` 如实报告缺失工具链 |
 | M5 | 调试修复 + 代码审查闭环 | `bugfix-py-broken` 通过且未改测试；review.json 合法 |
 | M6 | 评测集 + 验收报告 | ≥5 任务结果 + ACCEPTANCE.md |
+
+> 各里程碑的实际范围、与设计的偏差、已知缺口，都记在 `docs/MILESTONES.md` 对应小节末尾，
+> 不在本文件里重复维护（避免两处说法不一致）。
 
 ---
 

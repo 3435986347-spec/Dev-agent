@@ -4,8 +4,9 @@
 需求澄清 → 方案设计 → 任务拆解 → 编码 → 运行测试 → 调试修复 → 代码审查 → 交付文档，
 最终产出一个**从干净环境可安装、可构建、可启动、测试全绿、带 README** 的软件项目。
 
-> **当前状态：M0（设计方案，待确认）**
-> 尚未写业务代码。本阶段只产出设计文档，确认后进入 M1。
+> **当前状态：M1 已完成（内核）**
+> 八阶段状态机、事件溯源、预算与防失控、LLM 抽象、文件工具、角色提示词均已落地，
+> 147 个单元测试通过、覆盖率 83%。真实沙箱与真实模型在 M2 / M3 接入。
 
 ## 现在能看什么
 
@@ -21,16 +22,26 @@
 2. **语言即数据**：11 门语言各一份 YAML 描述初始化/安装/构建/运行/测试/lint/格式化，核心代码里没有 `if language == ...`。
 3. **事实来自工作区**：模型自述不算通过，只有测试退出码、HTTP 响应、`verify-dod` 干净环境校验算数。
 
-## 规划中的使用方式（M1 后可用）
+## 现在就能跑（M1）
 
 ```bash
 uv sync
-uv run devagent run "做一个待办事项 Web 应用，FastAPI + 静态页 + sqlite，带测试"
-uv run devagent status <run_id>
-uv run devagent replay <run_id>
-uv run devagent verify-dod <run_id>
-uv run devagent serve            # 浏览器看进度与日志
+
+# 全流程：真实文件工具 + 模拟 shell/测试/git
+uv run devagent run "做一个 Python 命令行计算器，支持加减乘除，带 pytest 测试" --dry-run
+
+uv run devagent status <run_id>        # 状态、用量、DoD
+uv run devagent replay <run_id> --tail 20   # 按事件序号回放
+uv run devagent resume <run_id> --dry-run   # 中断后恢复
+uv run devagent list
+
+# 质量门
+uv run ruff check src tests && uv run mypy src/devagent/core src/devagent/llm
+uv run pytest tests/unit -q --cov
 ```
+
+产物结构：`runs/<run_id>/{state.json, events.jsonl, artifacts/, workspace/}`。
+dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显示"未验证"而不是"通过"。
 
 ## 已知环境约束（来自 M0 探测）
 

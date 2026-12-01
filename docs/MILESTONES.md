@@ -42,54 +42,69 @@ grep -n 'mermaid' ARCHITECTURE.md | wc -l  # 图表数量（应为 3）
 
 ---
 
-## M1 · 内核（状态机 / LLM 抽象 / 工具接口 / 事件 / 预算）
+## M1 · 内核（状态机 / LLM 抽象 / 工具接口 / 事件 / 预算）— ✅ 已完成
 
-**范围**
-- `pyproject.toml` + `uv.lock`（依赖锁版本）
-- `core/types.py` `state.py` `machine.py` `budget.py` `events.py` `context.py` `redact.py`
-- `core/phases/*.py` 八个 handler（**此阶段只做"流程骨架"**：用 mock 数据走通阶段，不接真工具）
-- `llm/base.py` `openai_compat.py` `mock.py` `replay.py` `structured.py` `pricing.py`
-- `tools/base.py` `registry.py`（接口 + schema 生成 + 参数校验，**不实现具体工具**）
-- `cli.py`：`run / resume / replay / status / languages`（`run` 支持 `--provider mock --dry-run`）
-- `prompts/` 六份角色提示词 + 两份 shared
-- `tests/unit/`：状态机转移、预算、事件序号、结构化输出降级、脱敏
+**实际范围**（与计划的差异见文末"偏差记录"）
+- `pyproject.toml` + `uv.lock`（48 包解析、47 装成功，CPython 3.12.14 钉死）
+- `core/`：`types` `state` `events` `budget` `redact` `jsonschema` `repomap` `context` `machine` `report` `bootstrap`
+- `core/phases/`：八个 handler + `common.py`（**已接真实文件工具，非骨架**）
+- `llm/`：`base` `openai_compat` `mock` `replay` `structured` `pricing` `fixtures`
+- `tools/`：`base` `registry` `fs`（**真实实现**）`dryrun`（模拟 shell/test/git）
+- `roles/`：`schemas`（8 个结构化模型）+ `registry`（角色 → 提示词 + 工具白名单）
+- `prompts/`：6 份角色提示词 + 2 份 shared
+- `cli.py`：`run / resume / status / replay / list / version`
+- `tests/unit/`：12 个测试文件
 
-**验收命令**
+**验收命令（实测通过的原文）**
 
 ```bash
 cd "/Users/mingzhang.huang/developer/coding agent"
 
-# 1) 环境与依赖
 uv sync --all-extras
-uv run python -c "import devagent; print(devagent.__version__)"
-
-# 2) 静态检查
 uv run ruff check src tests
 uv run mypy src/devagent/core src/devagent/llm
+uv run pytest tests/unit -q --cov --cov-report=term
 
-# 3) 单元测试（无网络、无沙箱）
-uv run pytest tests/unit -q
-
-# 4) mock 全流程：应依次经过 clarify→design→plan→implement→verify→review→deliver→done
-uv run devagent run "做一个 Python CLI 待办工具，带 pytest" --provider mock --dry-run
-
-# 5) 事件回放可重建状态
+# 全流程（dry-run：真实文件工具 + 模拟 shell/测试/git）
+uv run devagent run "做一个 Python 命令行计算器，支持加减乘除，带 pytest 测试" --dry-run
 uv run devagent status <run_id>
 uv run devagent replay <run_id> --tail 5
 
-# 6) 中断恢复：跑到 implement 时 kill，再 resume
-uv run devagent run "..." --provider mock --stop-after implement
-uv run devagent resume <run_id> --provider mock
+# 中断恢复
+uv run devagent run "做一个 Python 命令行计算器，支持加减乘除，带 pytest 测试" --dry-run --stop-after implement
+uv run devagent resume <run_id> --dry-run
 ```
 
-**通过标准**
-- ruff 0 error；mypy 0 error（core/llm 严格模式）
-- pytest 全绿，覆盖率 ≥ 70%（core 模块 ≥ 85%）
-- 第 4 步退出码 0，`runs/<id>/state.json` 的 `phase == "done"`，`events.jsonl` 里 8 个阶段各至少一条 `phase_entered`
-- 第 6 步 `resume` 从 `implement` 续跑并到 `done`，且 `events.jsonl` 的 `seq` 连续无缺口
-- 故意注入坏 JSON 的单测能观察到 `llm_degraded` 事件（三层降级生效）
+**实测结果（2026-12-01，证据见 `docs/evidence/M1/`）**
 
-**风险点**：mypy 严格模式对 Pydantic v2 的 `model_json_schema()` 返回 `dict[str, Any]` 会有噪音，必要时用 `TypedDict` 收口而不是 `# type: ignore`。
+| 检查 | 结果 |
+|---|---|
+| `ruff check src tests` | All checks passed（0 error） |
+| `mypy src/devagent/core src/devagent/llm` | Success: no issues found in 30 source files |
+| `pytest tests/unit` | **147 passed**，覆盖率 **83%** |
+| dry-run 全流程 | `phase=done`，8 步 / 7 次 LLM 调用，8 个阶段全部进入 |
+| 事件流 | 68 条，`seq` 1..68 连续无缺口 |
+| DoD | install/build/test/run = `未验证`，readme = `通过`（不伪造） |
+| 中断恢复 | `--stop-after implement` 停在 verify（6 步），`resume` 续跑到 done（8 步），token 累计连续 |
+
+**通过标准**
+- ruff 0 error；mypy 0 error（core/llm 严格模式）✅
+- pytest 全绿，覆盖率 ≥ 70%（core 模块 ≥ 85%）✅（总 83%；`openai_compat` 81%、`tools/registry` 80% 略低于 85%，已记入已知缺口）
+- 第 4 步退出码 0，`state.json` 的 `phase == "done"` ✅
+- `resume` 续跑到 `done` 且 `seq` 连续 ✅
+- 坏 JSON 单测观察到 `llm_degraded` ✅（`tests/unit/test_structured.py`）
+
+**偏差记录（设计 → 实现）**
+1. 计划里 M1 的 phases 是"流程骨架、不接工具"；实际接了**真实文件工具**，只有 shell/test/git 是模拟。理由：这样 dry-run 产出的是真文件，流程验证更可信。
+2. 新增 `core/report.py`：交付报告从 deliver 阶段移出，改由状态机在终态生成。理由：报告里的 `status` 只有在终态才正确（原先写成 `deliver`，是个 bug）。
+3. `llm/structured.py` 同时承载 `LLMClient`（计量 + 事件 + 降级），没有单独建 client 模块。
+4. 新增 `llm/fixtures.py`：dry-run 的固定夹具，产物首行带标记，避免被误认为模型产出。
+5. `pytest` 的 `basetemp` 固定到 `.pytest-tmp`（本机沙箱禁止写 `/var/folders`）。
+
+**已知缺口（留给 M2/M3）**
+- `tools/registry.py` 的 `PolicyHook` 只有接口，无实现（M2 接策略引擎）。
+- `test_run` / `shell_exec` / `git` 仍是模拟，真实执行在 M2。
+- 真实 provider 未联调（无密钥），`openai_compat` 仅用 respx 桩验证。
 
 ---
 

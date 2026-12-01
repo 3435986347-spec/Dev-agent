@@ -22,6 +22,10 @@
 | A14 | LLM 接入走 **OpenAI 兼容协议**（`/v1/chat/completions`），不绑定厂商 SDK | 兼容 DeepSeek/vLLM/Ollama/官方，换模型只改配置 | 若某厂商有专有特性（如 cache 控制），需单独适配 | M3 | active |
 | A15 | 单任务产物落在 `runs/<run_id>/workspace/`，`runs/` 加入 `.gitignore` | 避免仓库膨胀；产物可单独打包 | 若需版本化产物，另建 `examples/` 目录 | M3 | active |
 | A16 | 精确依赖版本在 M1 写入 `uv.lock` 并提交，M0 不写死版本号 | M0 阶段写死版本号等于编造，且未经验证 | 无 | M1 | active |
+| A17 | pytest 的 `basetemp` 固定到工作区内的 `.pytest-tmp/` | 本机沙箱运行时禁止写 `/var/folders`，默认 tmp_path 会报 FileExistsError | 换到无此限制的环境时该配置仍可用，只是临时目录位置不同 | M1 已验 | **confirmed** |
+| A18 | 中文全角标点触发 ruff 的 RUF001/002/003，在配置中整体关闭 | 573 条误报，逐条 noqa 不可维护 | 若将来混入西里尔/希腊字母混淆标识符，需靠代码审查兜底 | M1 已验 | **confirmed** |
+| A17 | pytest 的 `basetemp` 固定到工作区内的 `.pytest-tmp/` | 本机沙箱运行时禁止写 `/var/folders`，默认 tmp_path 会报 FileExistsError | 换到无此限制的环境时该配置仍可用，只是临时目录位置不同 | M1 已验 | **confirmed** |
+| A18 | 中文全角标点触发 ruff 的 RUF001/002/003，在配置中整体关闭 | 573 条误报，逐条 noqa 不可维护 | 若将来混入西里尔/希腊字母混淆标识符，需靠代码审查兜底 | M1 已验 | **confirmed** |
 
 ---
 
