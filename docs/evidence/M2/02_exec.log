@@ -1,0 +1,7 @@
+# 2026-12-01 14:31:46 | commit: 11e779d
+$ uv run devagent sandbox exec
+3.12.14
+HOME=/var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/devagent-exec-abjtvub_/hom
+e
+
+exit=0 timeout=False truncated=False duration=50ms

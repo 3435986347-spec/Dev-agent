@@ -1,0 +1,9 @@
+# 2026-12-01 14:32:26 | commit: 11e779d
+$ 输出截断与环境隔离
+--- 5 万字符输出（只打印截断标记）
+…（已省略 38001 字符）…
+exit=0 timeout=False truncated=True duration=47ms
+--- 密钥不继承
+NOT_INHERITED
+
+exit=0 timeout=False truncated=False duration=211ms

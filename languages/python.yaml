@@ -1,0 +1,60 @@
+id: python
+display_name: Python
+detect:
+  - "**/*.py"
+  - "pyproject.toml"
+  - "requirements*.txt"
+  - "setup.py"
+
+toolchain:
+  - name: python3
+    version_cmd: "python3 --version"
+    min_version: "3.11"
+    install_hint: "brew install python@3.12"
+  - name: uv
+    version_cmd: "uv --version"
+    install_hint: "brew install uv"
+
+package_manager: uv
+
+init:
+  cmd: "uv init --no-readme ."
+  optional: true
+
+install:
+  cmd: "uv sync"
+  timeout_s: 600
+
+build:
+  cmd: "uv build --wheel"
+  timeout_s: 300
+  optional: true
+
+run:
+  cmd: "uv run python -m {module}"
+  timeout_s: 60
+
+test:
+  cmd: "uv run pytest -q"
+  timeout_s: 600
+
+lint:
+  cmd: "uv run ruff check ."
+  timeout_s: 120
+
+format:
+  cmd: "uv run ruff format ."
+  timeout_s: 120
+
+layout:
+  src: "src/{package}/"
+  tests: "tests/"
+  entry: "src/{package}/__main__.py"
+
+pitfalls:
+  - "src layout 下 pytest 需要 pythonpath=src，否则 ModuleNotFoundError"
+  - "fastapi 的 TestClient 需要 httpx，不要漏依赖"
+  - "uv 项目必须先 uv sync 才会生成 .venv"
+
+verified: true
+verified_at: "2026-12-01"

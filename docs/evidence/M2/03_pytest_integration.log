@@ -1,0 +1,6 @@
+# 2026-12-01 14:31:48 | commit: 11e779d
+$ uv run pytest tests/integration -q -rs
+....s..............................                                      [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_sandbox_docker.py:30: Docker 不可用：docker 命令不存在（安装 Docker Desktop 后可用）
+34 passed, 1 skipped in 7.83s

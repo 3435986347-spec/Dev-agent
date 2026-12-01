@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from devagent.core.state import IGNORED_DIRS
 from devagent.core.types import Danger, ToolCode, ToolResult
 from devagent.errors import PathEscapeError
+from devagent.sandbox.pathguard import resolve_in_workspace
 from devagent.tools.base import BaseTool, ToolContext
 
 MAX_READ_LINES = 2000
@@ -27,19 +28,8 @@ MAX_WRITE_BYTES = 512 * 1024
 
 
 def resolve_path(workspace: Path, rel: str) -> Path:
-    """把相对路径收敛到工作区内。任何越界都抛 PathEscapeError。"""
-    if not rel or not rel.strip():
-        raise PathEscapeError("路径为空")
-    candidate = Path(rel)
-    if candidate.is_absolute():
-        raise PathEscapeError(f"不允许绝对路径: {rel}")
-    if any(part == ".." for part in candidate.parts):
-        raise PathEscapeError(f"不允许包含 '..': {rel}")
-    root = workspace.resolve()
-    target = (root / candidate).resolve()
-    if not target.is_relative_to(root):
-        raise PathEscapeError(f"路径逃出工作区: {rel}")
-    return target
+    """兼容旧调用点；实现已统一到 sandbox.pathguard。"""
+    return resolve_in_workspace(workspace, rel)
 
 
 def sha256_text(text: str) -> str:

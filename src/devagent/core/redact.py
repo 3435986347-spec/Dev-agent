@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import MutableMapping
 from typing import Any
 
 MASK = "***"
@@ -92,7 +93,7 @@ def redact_obj(obj: Any) -> Any:
 
 
 def redact_processor(
-    _logger: Any, _method: str, event_dict: dict[str, Any]
-) -> dict[str, Any]:
+    _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
+) -> MutableMapping[str, Any]:
     """structlog processor：在渲染前把整个 event_dict 脱敏。"""
-    return {k: redact_obj(v) for k, v in event_dict.items()}
+    return {key: redact_obj(value) for key, value in event_dict.items()}

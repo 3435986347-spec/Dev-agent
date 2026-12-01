@@ -108,45 +108,75 @@ uv run devagent resume <run_id> --dry-run
 
 ---
 
-## M2 · 工具层与沙箱
+## M2 · 工具层与沙箱 — ✅ 已完成
 
-**范围**
-- `sandbox/local.py`（本机实跑）、`sandbox/docker.py`（实现 + 无 docker 时 skip）、`pathguard.py` `limits.py` `policy.py`
-- `tools/`：`fs.py` `patch.py` `search.py` `shell.py` `git.py` `pkg.py` `testrunner.py` `http.py`（`browser.py` `docs.py` 可在 M4/M5 补）
-- `policies/default.yaml`
-- `tests/integration/`：真执行、越界、超时、截断、路径含空格
+**实际范围**
+- `sandbox/`：`base`（ExecResult / Sandbox 协议）、`pathguard`（路径收敛）、`limits`（env 白名单 + rlimit + 输出裁剪）、`local`（受限子进程）、`docker`（容器后端，**未验证**）、`policy`（规则引擎 + Hook 适配）
+- `tools/`：`shell` `git` `pkg` `testrunner` `search`（文本 + 符号）`patch`（unified diff）`http`，加上 M1 的 `fs`
+- `policies/default.yaml`：17 条规则（命令 / 读 / 写 / 网络 / 包管理）
+- `lang/`：`models` + `registry` + `languages/python.yaml`（M4 的最小切片，让 `test_run` 有真实命令来源）
+- `cli.py`：新增 `sandbox doctor` / `sandbox exec` / `tool <name> --args`
+- `tests/integration/`：4 个文件，35 个用例
 
-**验收命令**
+**验收命令（实测通过的原文）**
 
 ```bash
 cd "/Users/mingzhang.huang/developer/coding agent"
 
-# 1) 后端探测：应报告 local 可用、docker 不可用（本机事实）
 uv run devagent sandbox doctor
+uv run devagent sandbox exec "python3 -c 'import sys; print(sys.version.split()[0])'"
+uv run pytest tests/integration -q -rs
+uv run pytest tests -q --cov --cov-report=term
 
-# 2) 真执行
-uv run devagent sandbox exec -- "python3 -c 'import sys; print(sys.version.split()[0])'"
+# 策略拦截
+uv run devagent tool shell_exec --args '{"cmd":"rm -rf /tmp/x"}'
+uv run devagent tool shell_exec --args '{"cmd":"sudo ls"}'
+uv run devagent tool fs_write --args '{"path":"../escape.py","content":"x"}'
 
-# 3) 集成测试
-uv run pytest tests/integration -q -rs     # -rs 显示 skip 原因
+# 超时与进程组清理
+uv run devagent sandbox exec --timeout-s 2 "sleep 30"
+pgrep -fl "sleep 30" || echo "无残留"
 
-# 4) 越界写入必须被拒（期望 exit!=0 且 stderr 含 DENIED）
-uv run devagent sandbox write --path "../outside.txt" --content x || echo "DENIED as expected"
-
-# 5) 超时必须被 kill（期望 ~2s 返回，timed_out=true）
-time uv run devagent sandbox exec --timeout 2 -- "sleep 30"
-
-# 6) 精确补丁：old_string 不唯一时必须报 AMBIGUOUS_MATCH 且不落盘
-uv run devagent tool fs_edit --path demo.py --old "x = 1" --new "x = 2"
+# 真实项目上跑测试并解析失败
+uv run devagent tool test_run --args '{"suite":"test","command":"python -m pytest -q"}' --workspace <项目>
 ```
 
+**实测结果（2026-12-01，证据见 `docs/evidence/M2/`）**
+
+| 检查 | 结果 |
+|---|---|
+| `sandbox doctor` | local 可用；docker 不可用（`docker 命令不存在`），并打印 3 条限制 |
+| 真实执行 | `exit=0`，`HOME` 指向 `/var/.../devagent-exec-*/home`，不是用户 home |
+| 集成测试 | **34 passed, 1 skipped**（docker 用例，skip 原因写明） |
+| 全量测试 | **216 passed, 1 skipped**，覆盖率 **78%** |
+| `rm -rf` | `POLICY_BLOCKED [deny-rm-recursive]` |
+| `sudo` | `POLICY_BLOCKED [deny-privilege-escalation]` |
+| 路径逃逸 `../escape.py` | `DENIED 不允许包含 '..'` |
+| 超时 | `exit=-15 timeout=True duration=2008ms`，`pgrep` 无残留 |
+| 输出截断 | `…（已省略 38001 字符）…`，`truncated=True` |
+| 环境隔离 | 父进程的 `DEVAGENT_TEST_SECRET` 在子进程中 `NOT_INHERITED` |
+| 失败解析 | `tests/test_calc.py::test_add_broken` / `assert 3 == 4` |
+| 路径含空格 | 3 个专项用例通过（工作区路径本身含空格） |
+
 **通过标准**
-- 第 1 步输出表格：`local: OK` / `docker: MISSING (install Docker Desktop)` —— 如实反映
-- 第 2 步打印 `3.13.12`（或本机版本）
-- 集成测试：local 用例全绿；docker 用例 `SKIP: docker not available`（不计通过，明确记录）
-- 第 4 步被拒；第 5 步 2s 内返回且 `timed_out=true`，无残留 `sleep` 进程（`pgrep -f "sleep 30"` 为空）
-- 第 6 步不落盘（文件 sha256 未变）
-- 路径含空格的专项测试通过（A4）
+- `doctor` 如实报告后端可用性 ✅
+- 集成测试 local 全绿、docker SKIP 且写明原因 ✅
+- 越界写入被拒、超时被杀且无残留、输出截断、密钥不继承 ✅
+- 路径含空格专项通过 ✅
+
+**偏差记录（设计 → 实现）**
+1. **提前引入 `lang/` 最小切片**（`models` + `registry` + `python.yaml`）。原计划 M4 才做，但 `test_run` 的命令来源必须有出处，否则只能让模型自由拼命令——那正是要避免的。M4 只需补其余语言与探测流程。
+2. **`PolicyEngine` 的 `ask` 在非交互模式直接按拒绝处理**，并告知模型原因。原设计说"走人工确认"，但 M2 还没有确认 UI，长任务也不能卡住等人。交互确认留到 M6 的进度页。
+3. **`sandbox write` 子命令没有实现**，改为 `devagent tool fs_write`（统一入口，顺带验证工具层）。验收命令已同步。
+4. **`docker.py` 完整实现但未实跑**（本机无 Docker）。代码里有 `probe()` 短路，不可用时立刻报清楚原因而不是等到执行才炸；`verified=False` 写进类属性与报告。
+5. **新增 `tools/patch.py`（unified diff）** 作为 `fs_edit` 之外的第二条编辑路径，因为部分模型更擅长输出 diff。
+6. **`test_run` 返回结构化 `failures`**，`VerifyPhase` 改为按用例粒度记录失败（原来只按 suite 记一条），这样错误签名更精确，修复循环不会因为"同一个 suite"误判重复。
+
+**已知缺口（留给 M3/M4）**
+- Docker 后端未验证（R1）。
+- `search.py` 覆盖率 57%：ripgrep 分支在本机无法执行（无 `rg`），只有 Python 兜底被覆盖。
+- `browser` / `docs_search` 工具未实现（M4/M5）。
+- 策略只覆盖命令/路径/网络/包管理四类，还没有"同一会话内累计风险"的概念。
 
 ---
 

@@ -1,0 +1,23 @@
+# 2026-12-01 14:31:58 | commit: 11e779d
+$ 策略拦截：rm -rf / sudo / 路径逃逸
+--- rm -rf
+{
+  "ok": false,
+  "code": "POLICY_BLOCKED",
+  "summary": "被策略拒绝[deny-rm-recursive] 递归或强制删除文件",
+  "stdout": "",
+  "stderr": "",
+--- sudo
+{
+  "ok": false,
+  "code": "POLICY_BLOCKED",
+  "summary": "被策略拒绝[deny-privilege-escalation] 禁止提权",
+  "stdout": "",
+  "stderr": "",
+--- path escape
+{
+  "ok": false,
+  "code": "DENIED",
+  "summary": "不允许包含 '..': ../escape.py",
+  "stdout": "",
+  "stderr": "",

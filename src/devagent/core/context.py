@@ -13,8 +13,10 @@ from devagent.core.budget import BudgetTracker
 from devagent.core.events import EventStore
 from devagent.core.state import StateStore
 from devagent.core.types import EventKind, Phase, RunMode, RunState
+from devagent.lang.models import LanguageConfig
 from devagent.llm.structured import LLMClient
 from devagent.roles.registry import RoleRegistry
+from devagent.sandbox.base import Sandbox
 from devagent.tools.base import ToolContext
 from devagent.tools.registry import ToolRegistry
 
@@ -32,6 +34,8 @@ class RunContext:
         mode: RunMode,
         interactive: bool = False,
         asker: Callable[[str], str] | None = None,
+        sandbox: Sandbox | None = None,
+        language: LanguageConfig | None = None,
     ) -> None:
         self.store = store
         self.events = events
@@ -42,6 +46,8 @@ class RunContext:
         self.mode = mode
         self.interactive = interactive
         self.asker = asker
+        self.sandbox = sandbox
+        self.language = language
 
     # ------------------------------------------------------------------ #
     @property
@@ -66,6 +72,8 @@ class RunContext:
             workspace=self.workspace,
             mode=self.mode,
             dry_run=self.dry_run,
+            sandbox=self.sandbox,
+            language=self.language,
         )
 
     # ------------------------------------------------------------------ #
@@ -95,3 +103,11 @@ class RunContext:
 
     def write_artifact(self, name: str, text: str) -> None:
         self.store.write_artifact(name, text)
+
+    async def aclose(self) -> None:
+        """释放沙箱与 provider 连接。CLI 在 finally 里调用。"""
+        if self.sandbox is not None:
+            await self.sandbox.stop()
+        close = getattr(self.llm.provider, "aclose", None)
+        if close is not None:
+            await close()

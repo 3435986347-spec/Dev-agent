@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import tempfile
 from pathlib import Path
 
 import typer
@@ -18,14 +19,25 @@ from rich.console import Console
 from rich.table import Table
 
 from devagent import __version__
-from devagent.core.bootstrap import DEFAULT_PROMPTS_DIR, create_run, resume_run
-from devagent.core.events import read_events
+from devagent.core.bootstrap import (
+    DEFAULT_PROMPTS_DIR,
+    build_tools,
+    create_run,
+    detect_language,
+    resume_run,
+)
+from devagent.core.events import EventStore, read_events
 from devagent.core.machine import StateMachine
 from devagent.core.phases import build_handlers
 from devagent.core.state import StateStore, list_runs
 from devagent.core.types import Budget, Phase, RunMode, RunState
 from devagent.errors import DevAgentError
 from devagent.logging_setup import configure_logging
+from devagent.sandbox.base import ExecResult
+from devagent.sandbox.docker import DockerSandbox
+from devagent.sandbox.local import LocalSandbox
+from devagent.sandbox.policy import PolicyEngine
+from devagent.tools.base import ToolContext
 
 app = typer.Typer(add_completion=False, help="DevAgent：从自然语言需求到可运行项目")
 console = Console()
@@ -113,7 +125,10 @@ async def _execute(
         max_phase_retries=state.budget.max_phase_retries,
         stop_after=stop_after,
     )
-    return await machine.run(state)
+    try:
+        return await machine.run(state)
+    finally:
+        await ctx.aclose()
 
 
 @app.command()
@@ -281,6 +296,113 @@ def list_command(runs_dir: Path = typer.Option(Path("runs"))) -> None:
 def version() -> None:
     """打印版本。"""
     console.print(json.dumps({"devagent": __version__}))
+
+
+# --------------------------------------------------------------------------- #
+# 沙箱与工具：手工验证用（也是 M2 验收命令的入口）
+# --------------------------------------------------------------------------- #
+sandbox_app = typer.Typer(help="沙箱探测与手工执行")
+app.add_typer(sandbox_app, name="sandbox")
+
+
+@sandbox_app.command("doctor")
+def sandbox_doctor(
+    workspace: Path = typer.Option(Path("."), "--workspace", help="工作区目录"),
+) -> None:
+    """探测可用的沙箱后端，并如实报告限制。"""
+    resolved = workspace.resolve()
+    docker_ok, docker_detail = asyncio.run(DockerSandbox.probe())
+    local = LocalSandbox(resolved, run_id="doctor")
+    local_info = local.info()
+
+    table = Table("backend", "可用", "详情")
+    table.add_row("local", "是", local_info.detail)
+    table.add_row("docker", "是" if docker_ok else "否", docker_detail)
+    console.print(table)
+
+    if not docker_ok:
+        console.print(
+            "\n[yellow]Docker 不可用：本次只能用 local 后端。"
+            "它防手滑，不防恶意代码（详见 README 安全模型）。[/yellow]"
+        )
+    for warning in local_info.warnings:
+        console.print(f"  · {warning}")
+
+
+@sandbox_app.command("exec")
+def sandbox_exec(
+    cmd: str = typer.Argument(..., help="要执行的命令"),
+    workspace: Path = typer.Option(Path("."), "--workspace"),
+    timeout_s: float = typer.Option(60.0, help="超时秒数"),
+) -> None:
+    """在 local 沙箱里执行一条命令（用于验证超时、截断、隔离）。"""
+
+    resolved = workspace.resolve()
+
+    async def _run() -> ExecResult:
+        sandbox = LocalSandbox(resolved, run_id="exec")
+        await sandbox.start()
+        try:
+            return await sandbox.exec(cmd, timeout_s=timeout_s)
+        finally:
+            await sandbox.stop()
+
+    result = asyncio.run(_run())
+    if result.stdout:
+        console.print(result.stdout)
+    if result.stderr:
+        console.print(f"[red]{result.stderr}[/red]")
+    console.print(
+        f"exit={result.exit_code} timeout={result.timed_out} "
+        f"truncated={result.truncated} duration={result.duration_ms}ms"
+    )
+    raise typer.Exit(code=0 if result.exit_code == 0 else 3)
+
+
+@app.command("tool")
+def tool_command(
+    name: str = typer.Argument(..., help="工具名，如 fs_edit / shell_exec / test_run"),
+    args_json: str = typer.Option("{}", "--args", help="参数 JSON"),
+    workspace: Path = typer.Option(Path("."), "--workspace"),
+    timeout_s: float = typer.Option(120.0, help="工具超时秒数"),
+) -> None:
+    """直接调用一个工具（真实执行，用于手工验证）。"""
+    try:
+        payload = json.loads(args_json)
+    except json.JSONDecodeError as exc:
+        console.print(f"[red]参数不是合法 JSON: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    resolved = workspace.resolve()
+
+    async def _run() -> object:
+        sandbox = LocalSandbox(resolved, run_id="adhoc")
+        await sandbox.start()
+        # 事件目录放系统临时区，不污染被检查的项目
+        run_dir = Path(tempfile.mkdtemp(prefix="devagent-adhoc-"))
+        events = EventStore(run_dir, "adhoc")
+        registry = build_tools(
+            dry_run=False,
+            events=events,
+            policy=PolicyEngine.load().as_hook(),
+            sandbox=sandbox,
+        )
+        ctx = ToolContext(
+            run_id="adhoc",
+            workspace=resolved,
+            sandbox=sandbox,
+            language=detect_language(resolved),
+        )
+        try:
+            return await registry.call(
+                name, payload, ctx, phase=Phase.IMPLEMENT, step=1
+            )
+        finally:
+            await sandbox.stop()
+
+    result = asyncio.run(_run())
+    console.print_json(result.model_dump_json())  # type: ignore[attr-defined]
+    raise typer.Exit(code=0 if result.ok else 3)  # type: ignore[attr-defined]
 
 
 def main() -> None:

@@ -17,6 +17,7 @@ from devagent.core.types import (
     Phase,
     PhaseOutcome,
     RunState,
+    ToolResult,
 )
 
 SUITES: tuple[str, ...] = ("build", "test", "lint")
@@ -50,25 +51,21 @@ class VerifyPhase:
             if result.ok:
                 continue
 
-            output = result.stderr or result.stdout or result.summary
-            failure = Failure(
-                name=suite,
-                command=f"test_run:{suite}",
-                exit_code=result.exit_code,
-                signature=self.signer.signature(result.stdout, result.stderr, result.exit_code),
-                output_tail=tail(output),
-            )
-            failures.append(failure)
-            attempts = self.signer.record(state, failure.signature)
-            self.ctx.emit(
-                EventKind.ERROR,
-                state,
-                {
-                    "where": f"verify:{suite}",
-                    "signature": failure.signature,
-                    "attempts": attempts,
-                },
-            )
+            # test_run 能解析出具体失败用例时，按用例粒度记录；
+            # 解析不出来时退化成"整条命令失败"，绝不留空失败列表。
+            for failure in self._to_failures(suite, result):
+                failures.append(failure)
+                attempts = self.signer.record(state, failure.signature)
+                self.ctx.emit(
+                    EventKind.ERROR,
+                    state,
+                    {
+                        "where": f"verify:{suite}",
+                        "failure": failure.name,
+                        "signature": failure.signature,
+                        "attempts": attempts,
+                    },
+                )
             if suite == "build":
                 break  # 构建不过，跑测试没有意义
 
@@ -112,6 +109,37 @@ class VerifyPhase:
         if "failures" not in payload:
             return GuardResult(ok=False, reason="verify.json 缺少 failures 字段")
         return GuardResult(ok=True)
+
+    # ------------------------------------------------------------------ #
+    def _to_failures(self, suite: str, result: ToolResult) -> list[Failure]:
+        output = result.stderr or result.stdout or result.summary
+        structured = result.data.get("failures") or []
+        failures: list[Failure] = []
+        for item in structured:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or suite)
+            message = str(item.get("message") or "")
+            failures.append(
+                Failure(
+                    name=name,
+                    command=str(result.data.get("command") or f"test_run:{suite}"),
+                    exit_code=result.exit_code,
+                    signature=self.signer.signature("", f"{name}: {message}", result.exit_code),
+                    output_tail=tail(message or output),
+                )
+            )
+        if failures:
+            return failures
+        return [
+            Failure(
+                name=suite,
+                command=f"test_run:{suite}",
+                exit_code=result.exit_code,
+                signature=self.signer.signature(result.stdout, result.stderr, result.exit_code),
+                output_tail=tail(output),
+            )
+        ]
 
 
 def load_failures(ctx: RunContext) -> list[Failure]:

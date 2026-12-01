@@ -1,4 +1,4 @@
-"""装配层：把 provider / tools / roles / 事件 / 预算 组装成一次可运行的 run。
+"""装配层：把 provider / sandbox / tools / roles / 事件 / 预算 组装成一次可运行的 run。
 
 CLI 与测试都从这里进，避免"CLI 里能跑、测试里跑不起来"的两套装配逻辑。
 """
@@ -15,6 +15,8 @@ from devagent.core.events import EventStore
 from devagent.core.state import StateStore, workspace_fingerprint
 from devagent.core.types import Budget, EventKind, RunMode, RunState
 from devagent.errors import ConfigError, WorkspaceMismatchError
+from devagent.lang.models import LanguageConfig
+from devagent.lang.registry import LanguageRegistry
 from devagent.llm.base import LLMProvider
 from devagent.llm.fixtures import FixtureResponder
 from devagent.llm.mock import MockProvider
@@ -23,12 +25,35 @@ from devagent.llm.pricing import Pricing, load_prices
 from devagent.llm.replay import ReplayProvider
 from devagent.llm.structured import LLMClient
 from devagent.roles.registry import RoleRegistry
+from devagent.sandbox.base import Sandbox
+from devagent.sandbox.local import LocalSandbox
+from devagent.sandbox.policy import PolicyEngine, PolicyHookAdapter
 from devagent.tools.dryrun import DRYRUN_TOOLS
 from devagent.tools.fs import FS_TOOLS
+from devagent.tools.git import GitTool
+from devagent.tools.http import HttpRequest
+from devagent.tools.patch import ApplyDiff
+from devagent.tools.pkg import PkgTool
 from devagent.tools.registry import ToolRegistry
+from devagent.tools.search import SearchSymbol, SearchText
+from devagent.tools.shell import ShellExec
+from devagent.tools.testrunner import TestRun
 
-DEFAULT_PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
-DEFAULT_PRICING_FILE = Path(__file__).resolve().parents[3] / "config" / "pricing.yaml"
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_PROMPTS_DIR = REPO_ROOT / "prompts"
+DEFAULT_PRICING_FILE = REPO_ROOT / "config" / "pricing.yaml"
+DEFAULT_LANG_DIR = REPO_ROOT / "languages"
+
+REAL_TOOLS = (
+    ShellExec,
+    GitTool,
+    PkgTool,
+    TestRun,
+    SearchText,
+    SearchSymbol,
+    ApplyDiff,
+    HttpRequest,
+)
 
 
 def generate_run_id() -> str:
@@ -54,11 +79,33 @@ def build_provider(
     raise ConfigError(f"未知 provider: {kind}（可选: mock / deepseek / openai / replay）")
 
 
-def build_tools(*, dry_run: bool, events: EventStore) -> ToolRegistry:
+def build_tools(
+    *,
+    dry_run: bool,
+    events: EventStore,
+    policy: PolicyHookAdapter | None = None,
+    sandbox: Sandbox | None = None,
+) -> ToolRegistry:
+    """dry-run 只注册模拟执行器；真实运行注册全部工具并挂策略。"""
+    if not dry_run and sandbox is None:
+        raise ConfigError("真实运行必须提供沙箱")
+
     tools: list[object] = list(FS_TOOLS)
-    if dry_run:
-        tools.extend(DRYRUN_TOOLS)
-    return ToolRegistry(tools, events=events)  # type: ignore[arg-type]
+    tools.extend(DRYRUN_TOOLS if dry_run else REAL_TOOLS)
+    return ToolRegistry(tools, events=events, policy=policy)  # type: ignore[arg-type]
+
+
+def detect_language(workspace: Path, lang_dir: Path = DEFAULT_LANG_DIR) -> LanguageConfig | None:
+    return LanguageRegistry.load(lang_dir).detect(workspace)
+
+
+def _prepare_services(
+    store: StateStore, *, interactive: bool
+) -> tuple[Sandbox | None, PolicyHookAdapter | None, LanguageConfig | None]:
+    language = detect_language(store.workspace)
+    policy = PolicyEngine.load().as_hook(interactive=interactive)
+    sandbox: Sandbox | None = LocalSandbox(store.workspace, run_id=store.run_id)
+    return sandbox, policy, language
 
 
 def _build_context(
@@ -69,10 +116,15 @@ def _build_context(
     prompts_dir: Path,
     interactive: bool,
     asker: object | None,
+    sandbox: Sandbox | None,
+    language: LanguageConfig | None,
+    policy: PolicyHookAdapter | None,
 ) -> RunContext:
     events = EventStore(store.run_dir, state.run_id)
     llm = LLMClient(provider, events=events, on_usage=state.usage.add)
-    tools = build_tools(dry_run=state.mode is RunMode.DRY_RUN, events=events)
+    tools = build_tools(
+        dry_run=state.mode is RunMode.DRY_RUN, events=events, policy=policy, sandbox=sandbox
+    )
     return RunContext(
         store=store,
         events=events,
@@ -83,6 +135,8 @@ def _build_context(
         mode=state.mode,
         interactive=interactive,
         asker=asker,  # type: ignore[arg-type]
+        sandbox=sandbox,
+        language=language,
     )
 
 
@@ -102,6 +156,14 @@ async def create_run(
     store = StateStore(runs_root, run_id)
     state = store.create(requirement, mode=mode, budget=budget)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)
+
+    sandbox: Sandbox | None = None
+    policy: PolicyHookAdapter | None = None
+    language: LanguageConfig | None = None
+    if mode is not RunMode.DRY_RUN:
+        sandbox, policy, language = _prepare_services(store, interactive=interactive)
+        state.language = language.id if language else None
+
     ctx = _build_context(
         store=store,
         state=state,
@@ -109,6 +171,9 @@ async def create_run(
         prompts_dir=prompts_dir,
         interactive=interactive,
         asker=asker,
+        sandbox=sandbox,
+        language=language,
+        policy=policy,
     )
     ctx.emit(
         EventKind.RUN_STARTED,
@@ -117,6 +182,8 @@ async def create_run(
             "requirement": requirement[:300],
             "mode": mode.value,
             "provider": provider_kind,
+            "language": state.language,
+            "sandbox": sandbox.backend if sandbox else None,
             "budget": state.budget.model_dump(),
         },
     )
@@ -143,10 +210,16 @@ async def resume_run(
     if recorded and current != recorded and not force:
         raise WorkspaceMismatchError(
             f"工作区指纹不一致（记录 {recorded}，当前 {current}）。"
-            "如果确认要继续，用 --force；否则用 --rewind 回退到记录点。"
+            "如果确认要继续，用 --force；否则先手动把工作区恢复到记录点。"
         )
 
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)
+    sandbox: Sandbox | None = None
+    policy: PolicyHookAdapter | None = None
+    language: LanguageConfig | None = None
+    if state.mode is not RunMode.DRY_RUN:
+        sandbox, policy, language = _prepare_services(store, interactive=interactive)
+
     ctx = _build_context(
         store=store,
         state=state,
@@ -154,6 +227,9 @@ async def resume_run(
         prompts_dir=prompts_dir,
         interactive=interactive,
         asker=asker,
+        sandbox=sandbox,
+        language=language,
+        policy=policy,
     )
     ctx.emit(
         EventKind.RUN_RESUMED,

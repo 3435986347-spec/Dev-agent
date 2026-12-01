@@ -1,0 +1,25 @@
+# 2026-12-01 14:32:07 | commit: 11e779d
+$ 真实项目上跑 test_run 并解析失败用例
+{
+  "ok": false,
+  "code": "INTERNAL",
+  "summary": "test 失败（退出码 1）：tests/test_calc.py::test_add_broken",
+  "stdout": ".F.                                                                      [100%]\n=================================== FAILURES ===================================\n_______________________________ test_add_broken ________________________________\n\n    def test_add_broken() -> None:\n>       assert add(1, 2) == 4\nE       assert 3 == 4\nE        +  where 3 = add(1, 2)\n\ntests/test_calc.py:9: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_calc.py::test_add_broken - assert 3 == 4\n1 failed, 2 passed in 0.03s\n",
+  "stderr": "",
+  "exit_code": 1,
+  "data": {
+    "suite": "test",
+    "command": "python -m pytest -q",
+    "failures": [
+      {
+        "name": "tests/test_calc.py::test_add_broken",
+        "message": "assert 3 == 4"
+      }
+    ],
+    "optional": false
+  },
+  "duration_ms": 918,
+  "truncated": false,
+  "artifacts": [],
+  "simulated": false
+}

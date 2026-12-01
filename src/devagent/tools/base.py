@@ -15,7 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from devagent.core.jsonschema import compact_schema
 from devagent.core.types import Danger, RunMode, ToolCode, ToolResult
+from devagent.lang.models import LanguageConfig
 from devagent.llm.base import ToolSchema
+from devagent.sandbox.base import Sandbox
 
 
 class ToolContext(BaseModel):
@@ -27,6 +29,8 @@ class ToolContext(BaseModel):
     workspace: Path
     mode: RunMode = RunMode.REAL
     dry_run: bool = False
+    sandbox: Sandbox | None = None
+    language: LanguageConfig | None = None
 
     @property
     def artifacts_dir(self) -> Path:

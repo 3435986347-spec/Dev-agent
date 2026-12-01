@@ -1,0 +1,6 @@
+# 2026-12-01 14:32:01 | commit: 11e779d
+$ 超时与进程组清理
+--- sleep 30 / timeout 2
+exit=-15 timeout=True truncated=False duration=2008ms
+--- 残留检查
+无残留 sleep 进程

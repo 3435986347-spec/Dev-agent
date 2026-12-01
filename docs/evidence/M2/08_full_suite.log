@@ -1,0 +1,10 @@
+# 2026-12-01 14:34:22 | commit: 11e779d
+$ uv run pytest tests -q --cov --cov-report=term
+src/devagent/tools/search.py              192     74     66     12    57%
+src/devagent/tools/shell.py                45      4     14      3    88%
+src/devagent/tools/testrunner.py           78     18     32      5    72%
+-------------------------------------------------------------------------
+TOTAL                                    3724    702    874    171    78%
+=========================== short test summary info ============================
+SKIPPED [1] tests/integration/test_sandbox_docker.py:30: Docker 不可用：docker 命令不存在（安装 Docker Desktop 后可用）
+219 passed, 1 skipped in 25.08s

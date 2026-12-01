@@ -1,0 +1,116 @@
+# 默认策略：宁可多拦一条，也不要让 Agent 顺手把环境搞坏。
+#
+# 语义：
+#   allow  放行
+#   ask    需要人工确认；非交互模式下等同于拒绝（长任务不能卡在等人上）
+#   deny   直接拒绝，并把原因回给模型
+#
+# 匹配顺序：文件里的顺序即优先级，第一条命中即生效。
+
+defaults:
+  command: allow
+  path_read: allow
+  path_write: allow
+  network: ask        # 默认不允许外连，除下面 allowlist 里的主机
+  package: allow      # 装依赖是合法动作，靠 manager 白名单与 lock 约束
+
+network_allow_hosts:
+  - localhost
+  - 127.0.0.1
+  - ::1
+
+rules:
+  # ---------- 命令：毁灭性操作 ----------
+  - id: deny-rm-recursive
+    kind: command
+    pattern: '(?i)\brm\s+(-[a-zA-Z]+\s+)*-[a-zA-Z]*[rf]'
+    action: deny
+    reason: 递归或强制删除文件
+
+  - id: deny-git-force-push
+    kind: command
+    pattern: '(?i)\bgit\s+push\b.*(--force|-f)\b'
+    action: deny
+    reason: 强推会覆盖远端历史
+
+  - id: ask-git-hard-reset
+    kind: command
+    pattern: '(?i)\bgit\s+reset\s+--hard\b'
+    action: ask
+    reason: 硬重置会丢弃未提交改动
+
+  - id: deny-privilege-escalation
+    kind: command
+    pattern: '(?i)\b(sudo|su|doas)\b'
+    action: deny
+    reason: 禁止提权
+
+  - id: deny-system-config
+    kind: command
+    pattern: '(?i)\b(shutdown|reboot|halt|killall|launchctl|systemctl|diskutil)\b'
+    action: deny
+    reason: 禁止改系统状态
+
+  - id: deny-chmod-world-writable
+    kind: command
+    pattern: '(?i)\bchmod\s+(-R\s+)?777\b'
+    action: deny
+    reason: 全局可写权限
+
+  - id: deny-curl-pipe-shell
+    kind: command
+    pattern: '(?i)(curl|wget)\b[^|]*\|\s*(bash|sh|zsh)\b'
+    action: deny
+    reason: 下载即执行，无法审计内容
+
+  - id: ask-package-global-install
+    kind: command
+    pattern: '(?i)\b(pip|npm|brew)\s+(install|i)\b(?!.*(-r|--requirement|\.))'
+    action: ask
+    reason: 全局安装依赖（项目内安装请用 pkg 工具）
+
+  # ---------- 读：凭据 ----------
+  - id: deny-read-ssh
+    kind: path_read
+    pattern: '(^|/)\.ssh/'
+    action: deny
+    reason: 禁止读取 SSH 私钥目录
+
+  - id: deny-read-cloud-creds
+    kind: path_read
+    pattern: '(^|/)\.(aws|gnupg|config/gcloud)/'
+    action: deny
+    reason: 禁止读取云凭据
+
+  - id: deny-read-private-key
+    kind: path_read
+    pattern: '(?i)(id_rsa|id_ed25519|\.pem$|credentials$)'
+    action: deny
+    reason: 疑似私钥或凭据文件
+
+  # ---------- 写：仓库元数据与凭据 ----------
+  - id: deny-write-git-internals
+    kind: path_write
+    pattern: '(^|/)\.git/(?!ignore)'
+    action: deny
+    reason: 不允许直接改 .git 内部文件（请用 git 工具）
+
+  - id: deny-write-ssh
+    kind: path_write
+    pattern: '(^|/)\.ssh/'
+    action: deny
+    reason: 不允许写 SSH 目录
+
+  # ---------- 网络 ----------
+  - id: ask-external-network
+    kind: network
+    pattern: '.'
+    action: ask
+    reason: 访问外部网络需要确认
+
+  # ---------- 包管理 ----------
+  - id: deny-unknown-package-source
+    kind: package
+    pattern: '(?i)(git\+http|https?://)'
+    action: deny
+    reason: 不允许从任意 URL 安装依赖（供应链风险）

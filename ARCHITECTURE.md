@@ -663,6 +663,9 @@ class EventSink(Protocol):
 
 结论：**Local 后端定位是"防手滑"，Docker 后端定位是"防恶意"**。这个区别会写进 README 与验收报告，不含糊。
 
+> 实现状态（M2）：`LocalSandbox` 已实跑验证（超时 kill、输出截断、env 隔离、路径逃逸）；
+> `DockerSandbox` 代码完整但本机无 Docker，标记 `verified=False`，`probe()` 不可用时立即报错而非静默降级。
+
 ### 8.2 Docker 后端
 
 ```
@@ -957,10 +960,11 @@ coding agent/                      # 仓库根（注意：路径含空格，见 
 │   │   ├── registry.py  schemas.py                             ✅
 │   ├── tools/
 │   │   ├── base.py  registry.py  fs.py  dryrun.py              ✅
-│   │   ├── search.py shell.py git.py pkg.py testrunner.py       （M2）
-│   │   ├── http.py browser.py docs.py human.py                  （M2/M4）
-│   ├── sandbox/  base.py docker.py local.py pathguard.py limits.py policy.py  （M2）
-│   ├── lang/     registry.py probe.py models.py                （M4）
+│   │   ├── search.py shell.py git.py pkg.py testrunner.py       ✅
+│   │   ├── patch.py  http.py                                    ✅
+│   │   ├── browser.py docs.py human.py                          （M4/M5）
+│   ├── sandbox/  base.py docker.py local.py pathguard.py limits.py policy.py  ✅（docker 未实跑）
+│   ├── lang/     registry.py models.py                          ✅（M4 补其余语言与 probe）
 │   ├── server/   app.py sse.py                                 （M6）
 │   └── web/      index.html app.js style.css                   （M6）
 ├── languages/   python.yaml javascript.yaml typescript.yaml java.yaml go.yaml rust.yaml c.yaml cpp.yaml csharp.yaml sql.yaml shell.yaml
