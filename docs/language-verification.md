@@ -101,6 +101,6 @@
    就绪只说明工具链能在沙箱里跑起来；端到端只有 4 门语言有任务覆盖。
    报告里这两件事分开写（见 `reports/ACCEPTANCE.md` 第 3 节）。
 2. **测试数量随 PATH 变化**。干净环境（未把 Go/Rust/.NET 加进 PATH）下，
-   `test_language_templates.py` 会对这三门 skip，全量变成 304 passed / 4 skipped；
-   本机（项目内 `.env` 里维护的 PATH 与 RUSTUP_HOME/CARGO_HOME/DOTNET_ROOT）是 320 passed / 1 skipped（只剩 Docker skip）。
+   `test_language_templates.py` 会对这三门 skip，全量变成 327 passed / 4 skipped；
+   本机（项目内 `.env` 里维护的 PATH 与 RUSTUP_HOME/CARGO_HOME/DOTNET_ROOT）是 330 passed / 1 skipped（只剩 Docker skip）。
    这是同一套测试在不同环境下的如实表现，不是回归。

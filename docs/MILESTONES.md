@@ -518,8 +518,8 @@ uv run pytest tests -q --cov
 
 | 检查 | 结果 |
 |---|---|
-| 干净复现（clone `03ea25b`） | `uv sync --all-extras` → **326 passed / 4 skipped**（3 门语言因不在 PATH 而 skip） |
-| 干净复现跑评测 | `py-cli-calc` **pass**，11 步 / 173s / 81,984 tokens；产物独立 `pytest` **19 passed** |
+| 干净复现（clone `b3a2d73`） | `uv sync --all-extras` → **327 passed / 4 skipped**（3 门语言因不在 PATH 而 skip） |
+| 干净复现跑评测 | `py-cli-calc` **pass**，11 步 / 132s / 80,370 tokens；产物独立 `pytest` **40 passed** |
 | 全量评测 | **5 / 6 通过**，加权 0.83，478,375 tokens，17 分钟（M6 是 695,965 tokens / 21 分钟） |
 | 语言核实 | 11/11 版本检测 + 11/11 最小项目；**4/11 有端到端任务** |
 | 轨迹优化 | go 466s→141s（−70%）、bugfix 156s→67s（−58%）、ts 193s→161s、fastapi 166s→220s（变严） |

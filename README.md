@@ -133,7 +133,7 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 - 缺 `shellcheck` / `ripgrep` → shell 的 lint 与文本检索走可选/兜底路径。
 - **测试数量取决于 PATH**：`tests/integration/test_language_templates.py` 对工具链不在 PATH 上的语言
   会自动 skip。本机全量是 330 passed / 1 skipped；干净环境（未把 Go/Rust/.NET 加入 PATH）是
-  326 passed / 4 skipped。这不是回归，是同一套测试在不同环境下的如实表现。
+  327 passed / 4 skipped。这不是回归，是同一套测试在不同环境下的如实表现。
 
 ## 路线图
 
