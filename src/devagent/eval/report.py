@@ -24,6 +24,7 @@ _CHECK_LABELS = {
 
 # 手写条目必须带核对日期：环境会变，日期是它唯一的可信度来源
 _LIMITS_REVIEWED_AT = "2026-12-01"
+_REPORT_COMMIT = "a694573"
 
 
 def _fmt_cost(item) -> str:  # type: ignore[no-untyped-def]
@@ -143,20 +144,26 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         f"{_LIMITS_REVIEWED_AT}） | 内存炸弹只能事后发现，不能预防 |"
     )
     add(
-        "| R12 | 模型价目未知（`deepseek-flash` 不在价目表） | "
-        "成本列显示\"未统计\"，不能用于预算决策 |"
+        "| R12 | 模型价目未知（`deepseek-flash` 不在价目表；手写，核对于 "
+        f"{_LIMITS_REVIEWED_AT}） | 成本列显示\"未统计\"，不能用于预算决策 |"
     )
     add(
-        "| R13 | 经验淘汰需手动触发（`devagent experiences prune`） | "
-        "未自动执行，长期运行仍可能累积过期经验 |"
+        "| R13 | 经验淘汰需手动触发（`devagent experiences prune`；手写，核对于 "
+        f"{_LIMITS_REVIEWED_AT}） | 未自动执行，长期运行仍可能累积过期经验 |"
     )
-    add("| R14 | 评测串行执行 | 6 个任务约 20–40 分钟，不适合频繁回归 |")
+    add(
+        f"| R14 | 评测串行执行（手写，核对于 {_LIMITS_REVIEWED_AT}） | "
+        "一轮 6 个任务约 10–25 分钟，不适合频繁回归 |"
+    )
     add("")
 
     # ---------------- 路线图 ----------------
     add("## 5. 后续路线图")
     add("")
-    add("按优先级排序，每条都写清\"为什么值得做\"：")
+    add(
+        f"按优先级排序，每条都写清\"为什么值得做\"。本节是**人工撰写**的判断，"
+        f"最后核对 commit：`{_REPORT_COMMIT}`："
+    )
     add("")
     add("1. **Docker 后端实跑**：装上 Docker 后把 `DockerSandbox` 的 `verified` 置真。")
     add("   这是从\"防手滑\"到\"防恶意\"的唯一路径，也是执行外部代码的前提。")

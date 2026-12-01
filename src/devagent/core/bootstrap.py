@@ -171,11 +171,13 @@ async def create_run(
     state = store.create(requirement, mode=mode, budget=budget)
 
     if task is not None:
-        seeded = await seed_workspace(task, store.workspace, run_id=run_id)
+        seeded, baseline = await seed_workspace(task, store.workspace, run_id=run_id)
         state.workspace_fingerprint = workspace_fingerprint(store.workspace)
         if task.language:
             state.language = task.language
+        state.protected_paths = task.protected_paths
         state.protected_hashes = hash_protected(store.workspace, task.protected_paths)
+        state.baseline_commit = baseline
         state.notes.append(f"task:{task.id}（预置 {len(seeded)} 个文件）")
         store.save(state)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)

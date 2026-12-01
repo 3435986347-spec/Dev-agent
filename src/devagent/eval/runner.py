@@ -268,11 +268,12 @@ class EvalRunner:
 
         # 任务声明的受保护路径不许被改（通常是预置测试；工作区为空的任务没有这一项）
         if state.protected_hashes:
-            current = hash_protected(ctx.workspace, sorted(state.protected_hashes))
-            changed = [
-                path for path, digest in state.protected_hashes.items()
-                if current.get(path) != digest
-            ]
+            current = hash_protected(
+                ctx.workspace, state.protected_paths or sorted(state.protected_hashes)
+            )
+            changed = sorted(
+                {path for path, _ in set(state.protected_hashes.items()) ^ set(current.items())}
+            )
             checks["protected_unchanged"] = not changed
             if changed:
                 reasons.append(f"受保护文件被改动: {changed}")

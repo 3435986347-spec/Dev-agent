@@ -36,7 +36,10 @@ TRANSITIONS: dict[Phase, frozenset[Phase]] = {
     Phase.IMPLEMENT: frozenset({Phase.VERIFY, Phase.FIX, Phase.BLOCKED, Phase.FAILED}),
     Phase.VERIFY: frozenset({Phase.REVIEW, Phase.FIX, Phase.BLOCKED, Phase.FAILED}),
     Phase.FIX: frozenset({Phase.VERIFY, Phase.IMPLEMENT, Phase.BLOCKED, Phase.FAILED}),
-    Phase.REVIEW: frozenset({Phase.DELIVER, Phase.IMPLEMENT, Phase.BLOCKED, Phase.FAILED}),
+    # REVIEW -> VERIFY：受保护文件被自动回滚后，必须重新跑一遍测试再复审
+    Phase.REVIEW: frozenset(
+        {Phase.DELIVER, Phase.IMPLEMENT, Phase.VERIFY, Phase.BLOCKED, Phase.FAILED}
+    ),
     Phase.DELIVER: frozenset({Phase.DONE, Phase.FIX, Phase.BLOCKED, Phase.FAILED}),
     Phase.DONE: frozenset(),
     Phase.FAILED: frozenset(),

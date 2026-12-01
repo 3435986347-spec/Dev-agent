@@ -250,8 +250,13 @@ class RunState(BaseModel):
     deps_installed: bool = False
     model: str | None = None
     green_commit: str | None = None
-    # 任务声明的受保护路径（通常是预置测试）-> sha256。交付前与评测时都会比对。
+    # 任务声明的受保护路径（文件或目录，相对工作区）与它们在建仓时的 sha256。
+    # 交付前、评测时都会重算并比对：改内容、删文件、**新增文件**都算违规。
+    protected_paths: list[str] = Field(default_factory=list)
     protected_hashes: dict[str, str] = Field(default_factory=dict)
+    # 预置工作区的基线提交：受保护文件被改动时，从这里精确回滚
+    baseline_commit: str | None = None
+    review_rounds: int = 0
     last_fix: FixRecord | None = None
     dod: dict[str, bool | None] = Field(default_factory=dict)
     workspace_fingerprint: str = ""

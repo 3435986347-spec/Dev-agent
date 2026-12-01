@@ -10,6 +10,7 @@ from pathlib import Path
 
 from devagent.core.context import RunContext
 from devagent.core.repomap import build_repomap
+from devagent.core.tasks import is_protected
 from devagent.core.types import Failure, Phase, PlanTask, RunState, ToolCode, ToolResult
 from devagent.roles.schemas import DesignDoc, PatchPlan, PlanDoc, SpecDoc
 
@@ -199,6 +200,15 @@ async def apply_patch_plan(
         return True, [], []
 
     for patch in plan.files:
+        if is_protected(state.protected_paths, patch.path):
+            # 在写入时拦截，而不是等到审查/交付才发现。
+            # 实测：模型为了补测试覆盖率擅自改了 tests/，审查连判 17 轮 fail，
+            # 最后烧到步数预算耗尽——这种"事后发现"的代价太高。
+            errors.append(
+                f"{patch.path}: 受保护文件（{', '.join(state.protected_paths)}），"
+                "不允许改动；需要覆盖新场景请改实现或在说明里写清理由"
+            )
+            continue
         result: ToolResult
         if patch.content is not None:
             result = await ctx.tools.call(

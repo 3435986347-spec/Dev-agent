@@ -66,8 +66,8 @@ def load_task(path: Path) -> TaskSpec:
 
 async def seed_workspace(
     spec: TaskSpec, workspace: Path, *, run_id: str
-) -> list[str]:
-    """写入预置文件，并提交一次基线。返回写入的文件列表。"""
+) -> tuple[list[str], str | None]:
+    """写入预置文件，并提交一次基线。返回 (写入的文件列表, 基线 commit)。"""
     # 预置文件通常只有几个，同步写即可，不值得为它开线程
     written: list[str] = []
     for relative, content in spec.workspace.items():
@@ -79,11 +79,12 @@ async def seed_workspace(
         written.append(relative)
 
     if not written:
-        return written
+        return written, None
 
     sandbox = LocalSandbox(workspace, run_id=f"{run_id}-seed")
     await sandbox.start()
     identity = "-c user.name=DevAgent -c user.email=devagent@local"
+    baseline: str | None = None
     try:
         for command in (
             "git init -q",
@@ -97,9 +98,12 @@ async def seed_workspace(
                     f"预置工作区失败（{command}）: "
                     f"{(result.stderr or result.stdout)[:300]}"
                 )
+        rev = await sandbox.exec("git rev-parse HEAD")
+        if rev.exit_code == 0:
+            baseline = rev.stdout.strip() or None
     finally:
         await sandbox.stop()
-    return written
+    return written, baseline
 
 
 _TEST_SUFFIXES = (
@@ -123,6 +127,16 @@ def _looks_like_test(relative: str) -> bool:
         return True
     parts = Path(relative).parts
     return "tests" in parts or "test" in parts
+
+
+def is_protected(paths: list[str], relative: str) -> bool:
+    """相对路径是否落在受保护范围内（文件本身或目录下）。"""
+    target = Path(relative).as_posix().lstrip("./")
+    for guard in paths:
+        prefix = Path(guard).as_posix().strip("/")
+        if target == prefix or target.startswith(f"{prefix}/"):
+            return True
+    return False
 
 
 def hash_protected(workspace: Path, paths: list[str]) -> dict[str, str]:

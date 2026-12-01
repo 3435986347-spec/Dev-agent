@@ -26,14 +26,14 @@ class DeliverPhase:
         # 测试完整性闸门：预置的测试文件被改动过，一律禁止交付。
         # 这是"改测试骗通过"的机器可执行防线，不依赖人工看 diff。
         if state.protected_hashes:
+            # 用**声明的路径**重算，而不是只比对已知文件的哈希：
+            # 这样"在受保护目录下新增文件"也会被发现（只比对旧哈希是抓不到的）
             current = hash_protected(
-                self.ctx.workspace, sorted(state.protected_hashes)
+                self.ctx.workspace, state.protected_paths or sorted(state.protected_hashes)
             )
-            changed = [
-                path
-                for path, digest in state.protected_hashes.items()
-                if current.get(path) != digest
-            ]
+            changed = sorted(
+                {path for path, _ in set(state.protected_hashes.items()) ^ set(current.items())}
+            )
             if changed:
                 self.ctx.emit(
                     EventKind.ERROR,
