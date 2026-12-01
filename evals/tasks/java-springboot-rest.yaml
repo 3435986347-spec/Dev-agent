@@ -1,0 +1,23 @@
+id: java-springboot-rest
+requirement: |
+  用 Spring Boot 3 写一个 REST 服务（Java 17 + Maven）：
+  - `GET /api/todos` 返回列表；
+  - `POST /api/todos` 新增，body `{"title": "..."}`；**title 为空或超过 100 字符时返回 400**
+    （用 `@Valid` + `@NotBlank` / `@Size` 做参数校验）；
+  - `DELETE /api/todos/{id}` 删除，不存在返回 404；
+  - 数据放内存即可（`ConcurrentHashMap`）；
+  - 带测试（`@SpringBootTest` + MockMvc，至少 4 个用例）和 README（安装/运行/测试三节）。
+language: java
+
+expect:
+  test_command: "mvn -q -B test"
+  dev_server:
+    cmd: "mvn -q -B spring-boot:run"
+    port_env: "SERVER_PORT"
+    health_path: "/api/todos"
+    smoke_path: "/api/todos"
+    startup_timeout_s: 180
+
+notes: |
+  M7.3 的 Java Web 任务：补上 M4 只验证"纯类库"的缺口（见 docs/evals-gap.md）。
+  Spring Boot 用 SERVER_PORT 环境变量接管端口，避免并发评测时撞端口。

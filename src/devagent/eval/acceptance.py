@@ -1,0 +1,57 @@
+"""黑盒验收：在 agent 工作区**之外**运行评测器自己的检查。
+
+为什么需要它：现有判定基于"agent 自己写的测试 + 评测器重跑同一套测试"。
+如果 agent 把测试写得很弱（只测 happy path），重跑仍然是绿的。
+黑盒验收不看 agent 的测试，只看**产物的对外行为**：
+
+- CLI 任务：喂输入、比输出与退出码；
+- 库任务：调公开 API，断言返回值/异常；
+- 服务任务：起服务、发 HTTP 请求。
+
+脚本放在 `evals/acceptance/<task_id>/check.py`，运行时以临时目录为 cwd，
+把工作区路径作为 argv[1] 传入——agent 在工作期间完全看不到这些文件。
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ACCEPTANCE_DIR = Path("evals/acceptance")
+
+
+def script_for(task_id: str) -> Path | None:
+    candidate = ACCEPTANCE_DIR / task_id / "check.py"
+    return candidate if candidate.is_file() else None
+
+
+def run_acceptance(
+    task_id: str, workspace: Path, *, timeout_s: float = 300.0
+) -> tuple[bool, str] | None:
+    """返回 (是否通过, 说明)；没有验收脚本时返回 None（不冒充通过）。"""
+    script = script_for(task_id)
+    if script is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="devagent-acceptance-") as scratch:
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(script.resolve()), str(workspace.resolve())],
+                cwd=scratch,
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"验收脚本超时（{timeout_s:.0f}s）"
+        except OSError as exc:
+            return False, f"验收脚本无法执行: {exc}"
+    output = f"{proc.stdout}\n{proc.stderr}".strip()
+    if proc.returncode == 0:
+        return True, output[-600:]
+    return False, (output or f"退出码 {proc.returncode}")[-900:]
+
+
+__all__ = ["ACCEPTANCE_DIR", "run_acceptance", "script_for"]

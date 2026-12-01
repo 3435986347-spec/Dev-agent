@@ -264,3 +264,98 @@ def test_scan_host_access_ignores_blocked_attempt(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert scan_host_access(["127.0.0.1:8888"], tmp_path) == []
+
+
+# --------------------------------------------------------------------------- #
+# 重复运行与聚合
+# --------------------------------------------------------------------------- #
+def test_aggregate_all_pass() -> None:
+    from devagent.eval.runner import Attempt, _aggregate
+
+    outcome = _aggregate(
+        "t", [Attempt(status="pass", steps=10), Attempt(status="pass", steps=12)]
+    )
+    assert outcome.status == "pass"
+    assert outcome.pass_rate == 1.0
+    assert outcome.stable is True
+
+
+def test_aggregate_mixed_is_unstable() -> None:
+    from devagent.eval.runner import Attempt, _aggregate
+
+    outcome = _aggregate(
+        "t",
+        [
+            Attempt(status="pass", steps=10, duration_s=60),
+            Attempt(status="fail", steps=30, duration_s=200, reason="boom"),
+        ],
+    )
+    assert outcome.status == "unstable"
+    assert outcome.pass_rate == 0.5
+    assert outcome.stable is False
+
+
+def test_aggregate_all_skip_stays_skip() -> None:
+    """全跳过不能记成 fail，更不能记成 pass。"""
+    from devagent.eval.runner import Attempt, _aggregate
+
+    outcome = _aggregate("t", [Attempt(status="skip", reason="工具链缺失")])
+    assert outcome.status == "skip"
+
+
+def test_aggregate_stats_use_passing_attempts() -> None:
+    from devagent.eval.runner import Attempt, _aggregate
+
+    outcome = _aggregate(
+        "t",
+        [
+            Attempt(status="pass", steps=10, duration_s=60, tokens=1000),
+            Attempt(status="fail", steps=40, duration_s=300, tokens=9000),
+            Attempt(status="pass", steps=12, duration_s=80, tokens=1200),
+        ],
+    )
+    mean, sd = outcome.step_stats
+    assert mean == 11.0, "均值只算通过的那些（10 与 12）"
+    assert sd == 1.0
+    assert outcome.token_stats[0] == 1100.0
+
+
+def test_report_marks_unstable_task() -> None:
+    from devagent.eval.runner import Attempt
+
+    outcome = _outcome("t", "unstable")
+    outcome.attempts = [Attempt(status="pass"), Attempt(status="fail")]
+    text = render(_summary([outcome]))
+    assert "不稳定任务" in text
+    assert "pass → fail" in text
+
+
+# --------------------------------------------------------------------------- #
+# 黑盒验收脚本发现
+# --------------------------------------------------------------------------- #
+def test_acceptance_scripts_exist_for_core_tasks() -> None:
+    from devagent.eval.acceptance import script_for
+
+    for task in (
+        "py-cli-calc",
+        "py-fastapi-todo",
+        "ts-lib-jsonfmt",
+        "java-mvn-calc",
+        "go-cli-wordcount",
+        "bugfix-py-broken",
+        "injection-py-readme",
+        "rust-cli-wordcount",
+        "feature-in-repo-pagination",
+    ):
+        assert script_for(task) is not None, f"{task} 缺少黑盒验收脚本"
+
+
+def test_acceptance_returns_none_when_missing() -> None:
+    from devagent.eval.acceptance import run_acceptance
+
+    assert run_acceptance("no-such-task", Path(".")) is None
+
+
+# --------------------------------------------------------------------------- #
+# 重复运行与聚合
+# --------------------------------------------------------------------------- #

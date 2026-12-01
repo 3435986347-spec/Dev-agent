@@ -1,0 +1,17 @@
+id: rust-cli-wordcount
+requirement: |
+  用 Rust 写一个命令行工具 wcrs：读取一个文本文件，输出行数、词数、字节数；
+  支持 -l / -w / -c 三个开关只输出对应计数，不带开关时输出三个数（空格分隔，可附带文件名，与 wc 一致）。
+  文件不存在或参数错误时向 stderr 输出提示并以非零码退出。
+
+  必须有 Cargo.toml（包名 wcrs，产物是 target/release/wcrs）、至少 4 个单元测试和
+  README（安装/运行/测试三节）。
+language: rust
+
+expect:
+  test_command: "cargo test --locked"
+  # 验收脚本会 cargo build --release 并检查 target/release/wcrs
+
+notes: |
+  M7.2 新增的 Rust 端到端任务。与 go-cli-wordcount 同规格，便于跨语言比较。
+  Rust 的坑：未使用变量是警告不是错误；`cargo test --locked` 要求 Cargo.lock 已存在。

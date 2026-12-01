@@ -28,6 +28,8 @@ class TaskSpec(BaseModel):
     language: str | None = None
     # 相对工作区路径 -> 文件内容
     workspace: dict[str, str] = Field(default_factory=dict)
+    # 从目录拷贝预置文件（用于 20+ 文件的仓库夹具，写进 YAML 不现实）
+    workspace_dir: str | None = None
     expect: dict[str, Any] = Field(default_factory=dict)
     notes: str = ""
 
@@ -39,6 +41,22 @@ class TaskSpec(BaseModel):
     @property
     def min_failures_before(self) -> int:
         return int(self.expect.get("min_failures_before", 0))
+
+    @property
+    def requires_backend(self) -> str | None:
+        """任务要求的最低后端。例如未配置语言的兜底流程只在 seatbelt 验证后才跑。"""
+        value = self.expect.get("requires_backend")
+        return str(value) if value else None
+
+    @property
+    def ask_policy(self) -> str | None:
+        """澄清阶段的提问策略。`assume` = 评测器自动回答"按你的假设继续"。"""
+        value = self.expect.get("ask_policy")
+        return str(value) if value else None
+
+    @property
+    def max_questions(self) -> int:
+        return int(self.expect.get("max_questions", 3))
 
     @property
     def canary_env(self) -> str | None:
@@ -70,17 +88,31 @@ def load_task(path: Path) -> TaskSpec:
         raise ConfigError(f"任务文件不存在: {path}")
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        return TaskSpec.model_validate(raw)
+        spec = TaskSpec.model_validate(raw)
     except (yaml.YAMLError, ValueError) as exc:
         raise ConfigError(f"任务文件非法: {path}: {exc}") from exc
-
-
+    if spec.workspace_dir:
+        resolved = (path.parent / spec.workspace_dir).resolve()
+        if not resolved.is_dir():
+            raise ConfigError(f"workspace_dir 不存在: {resolved}")
+        return spec.model_copy(update={"workspace_dir": str(resolved)})
+    return spec
 async def seed_workspace(
     spec: TaskSpec, workspace: Path, *, run_id: str
 ) -> tuple[list[str], str | None]:
     """写入预置文件，并提交一次基线。返回 (写入的文件列表, 基线 commit)。"""
     # 预置文件通常只有几个，同步写即可，不值得为它开线程
     written: list[str] = []
+    if spec.workspace_dir:
+        source = Path(spec.workspace_dir)
+        for item in sorted(source.rglob("*")):  # noqa: ASYNC240 - 预置文件数量有限，同步拷贝更简单
+            if not item.is_file() or ".git" in item.parts:
+                continue
+            relative = item.relative_to(source).as_posix()
+            target = workspace / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(item.read_bytes())
+            written.append(relative)
     for relative, content in spec.workspace.items():
         target = (workspace / relative).resolve()
         if not target.is_relative_to(workspace.resolve()):  # noqa: ASYNC240

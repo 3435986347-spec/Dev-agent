@@ -109,6 +109,12 @@ def build_tools(
         raise ConfigError("真实运行必须提供沙箱")
 
     tools: list[object] = list(FS_TOOLS)
+    # 浏览器工具只在真实模式注册：dry-run 里没有真服务可开，
+    # 而且它要起 Chromium，代价不小。
+    if not dry_run:
+        from devagent.tools.browser import BrowserTool
+
+        tools.append(BrowserTool())
     tools.extend(DRYRUN_TOOLS if dry_run else REAL_TOOLS)
     return ToolRegistry(tools, events=events, policy=policy)  # type: ignore[arg-type]
 
@@ -215,6 +221,9 @@ async def create_run(
         state.protected_paths = task.protected_paths
         state.protected_hashes = hash_protected(store.workspace, task.protected_paths)
         state.baseline_commit = baseline
+        override = task.expect.get("dev_server")
+        if isinstance(override, dict):
+            state.dev_server = dict(override)
         state.notes.append(f"task:{task.id}（预置 {len(seeded)} 个文件）")
         store.save(state)
     provider = build_provider(provider_kind, record_dir=store.prompts_dir)

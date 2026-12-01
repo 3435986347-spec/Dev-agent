@@ -31,10 +31,15 @@ class DevServerSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cmd: str
-    port: int
+    # 0 = 自动分配空闲端口（推荐）。固定端口在并发评测时会互相踩。
+    port: int = 0
     health_path: str = "/"
+    # 冒烟请求路径：健康检查通过后再请求一次，确认"能返回内容"而不只是"端口开着"
+    smoke_path: str = "/"
+    # 把端口注入到哪个环境变量，命令里用 $PORT 引用
+    port_env: str = "PORT"
     ready_regex: str | None = None
-    startup_timeout_s: int = 60
+    startup_timeout_s: int = 90
 
 
 class LanguageConfig(BaseModel):

@@ -1,0 +1,24 @@
+id: ts-frontend-component
+requirement: |
+  用 TypeScript + Vite 写一个前端小应用（不要用 React/Vue，原生 DOM 即可）：
+  - 页面有一个输入框、一个「添加」按钮、一个 `<ul id="list">`；
+  - 点「添加」把输入框内容作为新 `<li>` 追加到 `#list`，并清空输入框；
+  - 每个 `<li>` 里有一个 `<input type="checkbox">`，勾选后该项加 `done` class（文字加删除线）；
+  - 输入为空时点「添加」不追加任何项；
+  - `npm run build` 产物输出到 `dist/`；
+  - 带 vitest 测试（至少 4 个用例）和 README（安装/运行/测试三节）。
+
+  服务启动方式写成 `.devagent/serve.json`：
+  `{"cmd": "npx --yes serve dist -l $PORT", "health_path": "/", "smoke_path": "/"}`
+language: typescript
+
+expect:
+  test_command: "npm test --silent"
+  dev_server:
+    cmd: "npx --yes serve dist -l $PORT"
+    health_path: "/"
+    smoke_path: "/"
+
+notes: |
+  M7.3 的 TS 前端任务：补上 M4 "纯函数库"的缺口（见 docs/evals-gap.md）。
+  验收用 Playwright：打开页面 → 填输入框 → 点添加 → 断言列表出现 → 勾选 → 断言 done class。

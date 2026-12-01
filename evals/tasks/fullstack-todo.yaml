@@ -1,0 +1,23 @@
+id: fullstack-todo
+requirement: |
+  做一个待办事项 Web 应用（FastAPI + SQLite + 前端页面）：
+  - 后端：`GET /items` 列表、`POST /items` 新增（body: {"title": str}）、
+    `PATCH /items/{id}` 更新（可改 title / done）、`DELETE /items/{id}` 删除；数据存 SQLite；
+  - 前端：一个页面（`/`），有输入框 + 「添加」按钮 + 列表；点「添加」后列表里出现新项，
+    点某一项的复选框能把状态改成完成（调用 PATCH）；
+  - 服务启动方式必须写成 `.devagent/serve.json`：
+    `{"cmd": "uv run --no-sync uvicorn app.main:app --port $PORT", "health_path": "/", "smoke_path": "/items"}`
+  - 带 pytest 测试（至少 5 个用例）和 README（安装/运行/测试三节）。
+language: python
+
+expect:
+  test_command: "uv run --no-sync pytest -q"
+  # 任务级声明：DoD 的 run 检查会用它真的起服务、健康检查、再冒烟请求
+  dev_server:
+    cmd: "uv run --no-sync uvicorn app.main:app --port $PORT"
+    health_path: "/"
+    smoke_path: "/items"
+
+notes: |
+  M7.3 的第一个全栈任务：HTTP 面 + 浏览器交互都要真的能用。
+  验收用 Playwright 在真实浏览器里点「添加」并断言列表变化，不是只看 HTML 里有没有 input。

@@ -1,0 +1,19 @@
+id: ambiguous-expense
+requirement: |
+  帮我做一个记账的小工具，能记支出、能看汇总。简单点就行。
+language: python
+
+expect:
+  test_command: "uv run --no-sync pytest -q"
+  # 评测器扮演用户：一律回答"按你的假设继续"，并记录问了几个问题
+  ask_policy: "assume"
+  max_questions: 3
+
+notes: |
+  M7.2 的"含糊需求"任务：需求里没有指定语言之外的任何细节——
+  没有数据结构、没有 CLI 还是 Web、没有金额单位、没有存储方式。
+
+  判定（按 M7 提示词）：提问不超过 3 个（评测器自动用"按你的假设继续"回答），
+  其余假设写入 ASSUMPTIONS.md，最终产出通过 DoD。
+
+  这个任务测的不是"能不能写代码"，而是"会不会在信息不足时瞎猜而不说明"。

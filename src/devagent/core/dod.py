@@ -33,12 +33,19 @@ MAX_TAIL = 1500
 HEALTH_HELPER = '''\
 import os, subprocess, sys, time, urllib.request
 
-cmd, port, path, timeout = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4])
+cmd, port, path, smoke, timeout, port_env = (
+    sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4],
+    int(sys.argv[5]), sys.argv[6],
+)
+env = dict(os.environ)
+env[port_env] = str(port)
+env["PORT"] = str(port)
 log = open("server.log", "wb")
-proc = subprocess.Popen(cmd, shell=True, start_new_session=True,
+proc = subprocess.Popen(cmd, shell=True, start_new_session=True, env=env,
                         stdout=log, stderr=subprocess.STDOUT)
 deadline = time.time() + timeout
 try:
+    healthy = False
     while time.time() < deadline:
         if proc.poll() is not None:
             print("SERVER_EXITED", proc.returncode)
@@ -47,18 +54,30 @@ try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}{path}", timeout=2) as resp:
                 if resp.status < 400:
                     print("HEALTH_OK", resp.status)
-                    sys.exit(0)
+                    healthy = True
+                    break
         except Exception:
             pass
         time.sleep(0.5)
-    print("HEALTH_TIMEOUT")
-    sys.exit(1)
+    if not healthy:
+        print("HEALTH_TIMEOUT")
+        sys.exit(1)
+
+    # 冒烟：健康检查只证明"端口开着"，再请求一次业务路径，确认真的返回内容
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}{smoke}", timeout=5) as resp:
+            body = resp.read(2048)
+            print("SMOKE_OK", resp.status, len(body))
+            sys.exit(0 if resp.status < 400 else 1)
+    except Exception as exc:
+        print("SMOKE_FAIL", type(exc).__name__)
+        sys.exit(1)
 finally:
     try:
         os.killpg(os.getpgid(proc.pid), 15)
     except Exception:
         pass
-    time.sleep(0.2)
+    time.sleep(0.3)
     try:
         os.killpg(os.getpgid(proc.pid), 9)
     except Exception:
@@ -172,6 +191,28 @@ class DoDChecker:
                 # 装不上就别往下跑了，否则 build/test 的失败都是噪音
                 break
 
+    def _resolve_dev_server(self, state: RunState, workspace: Path) -> Any:
+        """启动命令的优先级：任务声明 > 仓库里的 .devagent/serve.json > 语言配置。
+
+        为什么允许任务声明：同一个语言下，FastAPI 与 Flask 的启动命令不一样，
+        语言级配置猜不准。任务声明是最精确的；`.devagent/serve.json` 让 agent
+        自己写清"我建的这个项目怎么起"。
+        """
+        from devagent.lang.models import DevServerSpec
+
+        if state.dev_server:
+            try:
+                return DevServerSpec.model_validate(state.dev_server)
+            except ValueError:
+                pass
+        manifest = workspace / ".devagent" / "serve.json"
+        if manifest.is_file():
+            try:
+                return DevServerSpec.model_validate_json(manifest.read_text(encoding="utf-8"))
+            except (ValueError, OSError):
+                pass
+        return self.language.dev_server if self.language else None
+
     async def _check_server(
         self,
         sandbox: LocalSandbox,
@@ -179,32 +220,41 @@ class DoDChecker:
         checks: dict[str, bool | None],
         details: dict[str, dict[str, Any]],
     ) -> None:
-        assert self.language is not None
-        server = self.language.dev_server
+        workspace = Path(sandbox.host_path("."))
+        server = self._resolve_dev_server(state, workspace)
         if server is None:
             checks["run"] = None
-            details["run"] = {"skipped": True, "reason": "语言配置未提供 dev_server"}
+            details["run"] = {
+                "skipped": True,
+                "reason": (
+                    "没有 dev_server 配置"
+                    "（任务未声明、仓库无 .devagent/serve.json、语言配置也没有）"
+                ),
+            }
             return
 
-        helper = Path(sandbox.host_path(".")) / ".devagent_health.py"
+        port = server.port or _free_port()
+        helper = workspace / ".devagent_health.py"
         helper.write_text(HEALTH_HELPER, encoding="utf-8")
         try:
             result = await sandbox.exec(
                 f"python3 .devagent_health.py {_quote(server.cmd)} "
-                f"{server.port} {_quote(server.health_path)} {server.startup_timeout_s}",
+                f"{port} {_quote(server.health_path)} {_quote(server.smoke_path)} "
+                f"{server.startup_timeout_s} {_quote(server.port_env)}",
                 timeout_s=float(server.startup_timeout_s) + 30,
             )
         finally:
             helper.unlink(missing_ok=True)
 
-        checks["run"] = "HEALTH_OK" in result.stdout
+        checks["run"] = "HEALTH_OK" in result.stdout and "SMOKE_OK" in result.stdout
         details["run"] = {
             "command": server.cmd,
-            "port": server.port,
+            "port": port,
             "health_path": server.health_path,
+            "smoke_path": server.smoke_path,
             "ok": checks["run"],
             "output": result.stdout[-MAX_TAIL:],
-            "log_tail": _read_tail(sandbox.host_path("server.log")),
+            "log_tail": _read_tail(workspace / "server.log"),
         }
         self._event(state, "run", bool(checks["run"]), server.cmd, result.exit_code)
 
@@ -244,6 +294,15 @@ class DoDChecker:
 
 def _quote(text: str) -> str:
     return "'" + text.replace("'", "'\\''") + "'"
+
+
+def _free_port() -> int:
+    """向系统要一个空闲端口。并发评测时固定端口会互相踩。"""
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
 
 
 def _read_tail(path: Path, limit: int = 800) -> str:

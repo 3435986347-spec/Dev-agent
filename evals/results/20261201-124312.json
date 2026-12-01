@@ -1,0 +1,88 @@
+{
+  "started_at": "2026-12-01T12:43:12.500124Z",
+  "finished_at": "2026-12-01T12:43:12.507219Z",
+  "provider": "deepseek",
+  "model": null,
+  "results": [
+    {
+      "task_id": "unconfigured-ruby",
+      "status": "skip",
+      "reason": "需要已验证的 seatbelt 后端（当前未验证）",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": null,
+          "status": "skip",
+          "steps": 0,
+          "duration_s": 0.0,
+          "tokens": 0,
+          "reason": "需要已验证的 seatbelt 后端（当前未验证）",
+          "checks": {}
+        }
+      ]
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

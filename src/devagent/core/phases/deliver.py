@@ -62,6 +62,7 @@ class DeliverPhase:
         return GuardResult(ok=True)
 
     async def run(self, state: RunState) -> PhaseOutcome:
+        self._write_assumptions()
         await self._ensure_readme(state)
         if not self._readme_ok():
             # README 缺「安装/运行/测试」三节不是代码问题，交给 FIX 只会空转
@@ -104,6 +105,32 @@ class DeliverPhase:
         return GuardResult(ok=True)
 
     # ------------------------------------------------------------------ #
+    def _write_assumptions(self) -> None:
+        """把 spec 里的假设落成 `ASSUMPTIONS.md`。
+
+        需求含糊时，agent 必然要自己拿主意。拿主意本身没错，但**必须写下来**——
+        否则用户拿到的东西里，哪些是需求、哪些是猜测，分不清。
+        """
+        spec = self.ctx.read_artifact("spec.md")
+        if not spec:
+            return
+        marker = "## 假设"
+        if marker not in spec:
+            return
+        block = spec.split(marker, 1)[1].strip()
+        if not block or block in {"无", "（无）", "- 无"}:
+            return
+        target = self.ctx.workspace / "ASSUMPTIONS.md"
+        if target.exists():
+            return
+        target.write_text(
+            "# 需求假设\n\n"
+            "以下内容不是用户明确要求的，而是实现过程中为了让任务可执行所做的假设。\n"
+            "如果与预期不符，请指出，我会按新的说明调整。\n\n"
+            f"{block}\n",
+            encoding="utf-8",
+        )
+
     def _readme_ok(self) -> bool:
         readme = self.ctx.workspace / "README.md"
         if not readme.is_file():

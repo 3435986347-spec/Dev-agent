@@ -34,7 +34,31 @@ def _fmt_cost(item) -> str:  # type: ignore[no-untyped-def]
 
 
 def _status_cell(item) -> str:  # type: ignore[no-untyped-def]
-    return {"pass": "通过", "fail": "失败", "skip": "跳过"}.get(item.status, item.status)
+    return {
+        "pass": "通过",
+        "fail": "失败",
+        "skip": "跳过",
+        "unstable": "不稳定",
+    }.get(item.status, item.status)
+
+
+def _repeat_hint(summary: EvalSummary) -> str:
+    counts = {len(item.attempts) for item in summary.results}
+    return str(counts.pop()) if len(counts) == 1 else "不等"
+
+
+def _price_source() -> tuple[str, str]:
+    from devagent.llm.pricing import Pricing, load_prices
+
+    try:
+        pricing = Pricing(load_prices(Path("config/pricing.yaml")))
+    except Exception:  # noqa: BLE001 - 读不到价目不影响出报告
+        return "", ""
+    for model in ("deepseek-flash", "deepseek-v4-pro"):
+        source, verified = pricing.source_of(model)
+        if source:
+            return source, verified
+    return "", ""
 
 
 def _backend_line() -> str:
@@ -96,6 +120,10 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         f"{summary.skip_count} |"
     )
     add(f"| 通过率（不含跳过） | {summary.pass_rate:.0%} |")
+    unstable_count = sum(1 for item in summary.results if not item.stable)
+    add(f"| 不稳定任务 | {unstable_count} |")
+    total_attempts = sum(len(item.attempts) for item in summary.results)
+    add(f"| 总运行次数 | {total_attempts}（每个任务 {_repeat_hint(summary)} 次） |")
     add(f"| 加权得分 | {summary.weighted_score:.2f} |")
     total_tokens = sum(item.tokens for item in summary.results)
     known_cost = [item.cost_usd for item in summary.results if item.cost_known]
@@ -106,6 +134,9 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         else "未统计（模型价目未知）"
     )
     add(f"| 总成本 | {cost_cell} |")
+    source, verified = _price_source()
+    if source:
+        add(f"| 价目来源 | {source}（核对 {verified}） |")
     covered = sorted({item.language for item in summary.results if item.language})
     add(f"| 语言覆盖（按任务元数据统计） | {len(covered)} 门（{', '.join(covered)}） |")
     add("")
@@ -113,19 +144,35 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
     # ---------------- 明细 ----------------
     add("## 2. 逐任务结果")
     add("")
-    add("| 任务 | 语言 | 状态 | 步数 | 耗时 | tokens | 成本 | 关键检查 |")
-    add("|---|---|---|---|---|---|---|---|")
+    add("| 任务 | 语言 | 状态 | 通过率 | 步数 | 耗时 | tokens | 成本 | 关键检查 |")
+    add("|---|---|---|---|---|---|---|---|---|")
     for item in summary.results:
         checks = " ".join(
             f"{_CHECK_LABELS.get(key, key)}{'✓' if value else '✗'}"
             for key, value in item.checks.items()
         )
+        steps_mean, steps_sd = item.step_stats
+        dur_mean, dur_sd = item.duration_stats
         add(
             f"| `{item.task_id}` | {item.language or '-'} | {_status_cell(item)} | "
-            f"{item.steps} | {item.duration_s:.0f}s | {item.tokens:,} | "
+            f"{item.pass_rate:.0%} | {steps_mean:.0f}±{steps_sd:.0f} | "
+            f"{dur_mean:.0f}s±{dur_sd:.0f} | {item.tokens:,} | "
             f"{_fmt_cost(item)} | {checks or '-'} |"
         )
     add("")
+
+    unstable = [item for item in summary.results if not item.stable]
+    if unstable:
+        add("### 不稳定任务（同一任务多次运行结果不一致）")
+        add("")
+        add("| 任务 | 通过率 | 各次结果 |")
+        add("|---|---|---|")
+        for item in unstable:
+            sequence = " → ".join(a.status for a in item.attempts)
+            add(f"| `{item.task_id}` | {item.pass_rate:.0%} | {sequence} |")
+        add("")
+        add("不稳定意味着**不能宣称该能力已稳定具备**：可能是模型能力边界，也可能是任务本身有歧义。")
+        add("")
 
     problems = [item for item in summary.results if item.status != "pass"]
     if problems:

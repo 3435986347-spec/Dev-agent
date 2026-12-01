@@ -1,0 +1,27 @@
+id: feature-in-repo-pagination
+requirement: |
+  在现有 taskhub 仓库里加一个功能：给 `TaskService.list_tasks` 加上**分页**与**过滤组合**。
+
+  要求：
+  - 签名扩展为 `list_tasks(*, page=1, page_size=10, status=None, tag=None, keyword=None)`，
+    返回 `taskhub.models.Page`（`items / total / page / page_size / has_next` 已有定义）；
+  - `page` 从 1 开始；`page_size` 必须为正；页码超出范围时返回空 `items`，`total` 仍是过滤后的总数；
+  - 过滤（status/tag/keyword）先于分页生效：`total` 是过滤后的总数，不是全库总数；
+  - **既有调用方不能坏**：`Page` 必须支持 `len(page)` 与 `for task in page`
+    （迭代 `items`），因为 CLI 的 `list`/`stats` 与既有测试都是这么用的；
+  - **不要修改 `tests/` 下任何文件**（既有 15 个用例必须继续通过）；
+  - 同步更新 `README.md` 与 `docs/api.md` 里关于 `list_tasks` 的说明。
+
+  最后跑一遍测试确认全绿。
+language: python
+# 预置整个仓库（25 个文件），而不是从零生成
+workspace_dir: ../fixtures/taskhub
+
+expect:
+  test_command: "uv run --no-sync pytest -q"
+  protected_paths: ["tests"]
+
+notes: |
+  M7.2 的"在既有仓库里加功能"任务：25 个文件、15 个既有测试。
+  判定看两件事：新功能黑盒测试通过 + 既有测试文件哈希不变。
+  注意 `list_tasks` 现有调用方（CLI 的 list/stats）不能因为新增关键字参数而坏掉。

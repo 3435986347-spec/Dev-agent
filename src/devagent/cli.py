@@ -662,9 +662,10 @@ def evals_list(tasks_dir: Path = typer.Option(Path("evals/tasks"), "--dir")) -> 
     table = Table("任务", "语言", "预置文件", "测试命令")
     for path in paths:
         spec = load_task(path)
-        table.add_row(
-            spec.id, spec.language or "-", str(len(spec.workspace)), spec.test_command or "-"
-        )
+        preset = len(spec.workspace)
+        if spec.workspace_dir:
+            preset = sum(1 for item in Path(spec.workspace_dir).rglob("*") if item.is_file())
+        table.add_row(spec.id, spec.language or "-", str(preset), spec.test_command or "-")
     console.print(table)
 
 
@@ -677,8 +678,10 @@ def evals_run(
     max_steps: int = typer.Option(60, "--max-steps"),
     budget_cost: float = typer.Option(1.5, "--budget-cost"),
     timeout_s: float = typer.Option(1500.0, "--task-timeout"),
+    repeat: int = typer.Option(3, "--repeat", help="每个任务重复跑几次（≥2 可看稳定性）"),
+    jobs: int = typer.Option(1, "--jobs", help="并发任务数（M7.4）"),
 ) -> None:
-    """串行跑评测任务，结果写 evals/results/ 并生成验收报告。"""
+    """跑评测任务，结果写 evals/results/ 并生成验收报告。"""
     from devagent.eval.report import write_report
     from devagent.eval.runner import EvalRunner
 
@@ -693,19 +696,27 @@ def evals_run(
         task_timeout_s=timeout_s,
     )
     only = list(task) if task else None
-    summary = asyncio.run(runner.run_all(only=only))
+    summary = asyncio.run(runner.run_all(only=only, repeat=repeat, jobs=jobs))
 
-    table = Table("任务", "状态", "步数", "耗时", "tokens", "说明")
+    table = Table("任务", "状态", "通过率", "步数(均值±σ)", "耗时(均值±σ)", "tokens", "说明")
     for item in summary.results:
         marks = {
             "pass": "[green]通过[/green]",
             "fail": "[red]失败[/red]",
             "skip": "[yellow]跳过[/yellow]",
+            "unstable": "[yellow]不稳定[/yellow]",
         }
         mark = marks[item.status]
+        steps_mean, steps_sd = item.step_stats
+        dur_mean, dur_sd = item.duration_stats
         table.add_row(
-            item.task_id, mark, str(item.steps), f"{item.duration_s:.0f}s",
-            f"{item.tokens:,}", item.reason[:60],
+            item.task_id,
+            mark,
+            f"{item.pass_rate:.0%}",
+            f"{steps_mean:.0f}±{steps_sd:.0f}",
+            f"{dur_mean:.0f}s±{dur_sd:.0f}",
+            f"{item.tokens:,}",
+            item.reason[:50],
         )
     console.print(table)
     console.print(

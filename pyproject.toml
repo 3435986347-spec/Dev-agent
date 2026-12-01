@@ -63,6 +63,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "N"]
+# 验收脚本：命令是写死的，subprocess 是本职工作；长行多为命令行字面量
+"evals/acceptance/**" = ["S", "N", "E501", "E402"]
 
 [tool.mypy]
 python_version = "3.11"

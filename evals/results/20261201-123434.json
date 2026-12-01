@@ -1,0 +1,170 @@
+{
+  "started_at": "2026-12-01T12:34:34.540297Z",
+  "finished_at": "2026-12-01T12:40:12.460143Z",
+  "provider": "deepseek",
+  "model": "deepseek-flash",
+  "results": [
+    {
+      "task_id": "ambiguous-expense",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-203434-7271",
+      "steps": 15,
+      "duration_s": 337.2,
+      "tokens": 130188,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "questions_within_limit": true,
+        "assumptions_documented": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": "20261201-203434-7271",
+          "status": "pass",
+          "steps": 15,
+          "duration_s": 337.2,
+          "tokens": 130188,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "questions_within_limit": true,
+            "assumptions_documented": true,
+            "review": true
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "rust-cli-wordcount",
+      "status": "pass",
+      "reason": "",
+      "run_id": "20261201-203434-e00b",
+      "steps": 12,
+      "duration_s": 207.5,
+      "tokens": 104605,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {
+        "not_timeout": true,
+        "done": true,
+        "dod": true,
+        "independent_test": true,
+        "blackbox": true,
+        "review": true
+      },
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": "20261201-203434-e00b",
+          "status": "pass",
+          "steps": 12,
+          "duration_s": 207.5,
+          "tokens": 104605,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          }
+        }
+      ]
+    },
+    {
+      "task_id": "unconfigured-ruby",
+      "status": "fail",
+      "reason": "没有语言配置: ruby",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0,
+      "language": null,
+      "attempts": [
+        {
+          "run_id": null,
+          "status": "skip",
+          "steps": 0,
+          "duration_s": 0.0,
+          "tokens": 0,
+          "reason": "没有语言配置: ruby",
+          "checks": {}
+        }
+      ]
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": true,
+        "missing": []
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": true,
+        "missing": []
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  }
+}

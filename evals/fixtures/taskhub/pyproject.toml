@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "taskhub"
+version = "0.3.1"
+description = "一个小型任务管理库：存储、过滤、服务层与 CLI"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.2"]
+
+[project.scripts]
+taskhub = "taskhub.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/taskhub"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

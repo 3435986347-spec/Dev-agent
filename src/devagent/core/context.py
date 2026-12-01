@@ -105,6 +105,9 @@ class RunContext:
         self.store.write_artifact(name, text)
 
     async def aclose(self) -> None:
+        from devagent.tools.browser import close_sessions
+
+        await close_sessions()
         """释放沙箱与 provider 连接。CLI 在 finally 里调用。"""
         if self.sandbox is not None:
             await self.sandbox.stop()

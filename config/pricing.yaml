@@ -1,14 +1,32 @@
-# 模型价目（单位：美元 / 百万 token）
+# 模型价目（美元 / 百万 token）
 #
-# 注意：下面数字是**示例值**，厂商调价后不会自动更新。
-# 正式统计成本前，请按官方价目核对并修改本文件。
-# 模型不在此表中时，成本记为 0，并在报告中标注「成本未统计」——不会伪造数字。
+# 规则：数字必须来自厂商**官方价格页**，并记录来源 URL 与核对日期。
+# 模型不在表里时，成本记为 0 且标记 known=False，报告里写「成本未统计」——
+# 不编一个看起来精确的数字。
+#
+# 峰谷价：`off_peak_*` 为空表示没有峰谷区分。填了的话按调用发生的时间选档。
+
 models:
-  deepseek-chat:
-    prompt_per_mtok: 0.27
-    completion_per_mtok: 1.10
-    cached_per_mtok: 0.07
-  deepseek-reasoner:
-    prompt_per_mtok: 0.55
-    completion_per_mtok: 2.19
-    cached_per_mtok: 0.14
+  deepseek-flash:
+    # 官方价格页（2026-12-01 核对）
+    # https://api-docs.deepseek.com/quick_start/pricing
+    # 峰时：UTC 周一至周五 01:00-04:00 与 06:00-10:00（中国法定节假日除外）
+    # 谷时：其余时间，价格为峰时的一半
+    prompt_per_mtok: 0.3            # 输入，缓存未命中，峰时
+    cached_per_mtok: 0.006          # 输入，缓存命中，峰时
+    completion_per_mtok: 1.2        # 输出，峰时
+    off_peak_prompt_per_mtok: 0.15
+    off_peak_cached_per_mtok: 0.003
+    off_peak_completion_per_mtok: 0.6
+    source: "https://api-docs.deepseek.com/quick_start/pricing"
+    verified_at: "2026-12-01"
+
+  deepseek-v4-pro:
+    prompt_per_mtok: 1.32
+    cached_per_mtok: 0.044
+    completion_per_mtok: 3.96
+    off_peak_prompt_per_mtok: 0.66
+    off_peak_cached_per_mtok: 0.022
+    off_peak_completion_per_mtok: 1.98
+    source: "https://api-docs.deepseek.com/quick_start/pricing"
+    verified_at: "2026-12-01"

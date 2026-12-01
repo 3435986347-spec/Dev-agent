@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -254,7 +255,9 @@ class OpenAICompatProvider:
         data = await self._post_with_retry(payload, req)
         response = self._parse(data)
 
-        cost, known = self._pricing.cost(response.model, response.usage)
+        cost, known = self._pricing.cost(
+            response.model, response.usage, at=datetime.now(UTC)
+        )
         response.usage.cost_usd = cost
         response.usage.cost_known = known
         if not known and not self._unknown_price_warned:
