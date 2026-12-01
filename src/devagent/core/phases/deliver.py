@@ -9,6 +9,8 @@ dry-run 下 DoD 记为 `None`（未验证），绝不写成 True —— 报告�
 
 from __future__ import annotations
 
+import json
+
 from devagent.core.context import RunContext
 from devagent.core.dod import DoDChecker, clean_dir_for
 from devagent.core.tasks import hash_protected
@@ -74,6 +76,21 @@ class DeliverPhase:
         state.dod = dod
         # None = 该项不适用（例如 CLI 项目没有 dev_server），不是失败
         verified = not any(value is False for value in dod.values())
+        if not self.ctx.store.artifact_exists("dod.json"):
+            # dry-run 不走干净副本，DoDChecker 不会写文件；这里补一份，
+            # 让 UI 与 verify-dod 在 dry-run 下也能看到"哪些项未验证"（None 就是未验证）
+            self.ctx.write_artifact(
+                "dod.json",
+                json.dumps(
+                    {
+                        "verified": verified,
+                        "checks": dod,
+                        "details": {"_note": "dry-run 未真实执行"},
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                ),
+            )
         self.ctx.emit(EventKind.DECISION, state, {"decision": "dod_checked", "dod": dod})
 
         if not verified and not self.ctx.dry_run:

@@ -33,8 +33,7 @@
 | [docs/language-verification.md](docs/language-verification.md) | 11 门语言各自实际执行到哪一级 |
 | [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
 | [docs/design/external-bench.md](docs/design/external-bench.md) | SWE-bench 接入设计（版本、字段、抽样、阻塞项） |
-| [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
-| [docs/design/external-bench.md](docs/design/external-bench.md) | SWE-bench 接入设计（版本、字段、抽样、阻塞项） |
+| [docs/WEB_UI.md](docs/WEB_UI.md) | 对话式 Web UI：架构、接口、截图、已知限制 |
 
 ## 设计要点（三句话）
 
@@ -44,6 +43,19 @@
 3. **事实来自工作区**：模型自述不算通过，只有测试退出码、HTTP 响应、DoD 干净环境校验算数。
 
 ## 现在就能跑
+
+### 先看界面（推荐）
+
+```bash
+uv sync --all-extras
+uv run devagent serve --port 8000      # → http://127.0.0.1:8000
+```
+
+浏览器里描述需求，实时看八个阶段怎么推进、工具调了什么、测试为什么红；
+需求含糊时 agent 会在对话里提问，你回答它才继续。
+细节见 [docs/WEB_UI.md](docs/WEB_UI.md)。
+
+### 命令行
 
 ```bash
 # --all-extras 是必须的：pytest/ruff/mypy 都在 [project.optional-dependencies].dev 里，

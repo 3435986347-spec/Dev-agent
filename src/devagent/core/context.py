@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from devagent.core.budget import BudgetTracker
 from devagent.core.events import EventStore
@@ -33,7 +34,7 @@ class RunContext:
         budget: BudgetTracker,
         mode: RunMode,
         interactive: bool = False,
-        asker: Callable[[str], str] | None = None,
+        asker: Callable[[str], Any] | None = None,
         sandbox: Sandbox | None = None,
         language: LanguageConfig | None = None,
     ) -> None:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 from devagent.core.context import RunContext
 from devagent.core.phases.common import render_spec_md
 from devagent.core.types import (
@@ -62,7 +64,12 @@ class ClarifyPhase:
                 self.ctx.emit(
                     EventKind.HUMAN_QUESTION, state, {"question": question.text}
                 )
+                # asker 可以是同步函数（CLI 的 input），也可以是协程（Web UI 等用户回答）。
+                # 后者必须 await，否则会阻塞整个事件循环，页面就收不到后续事件了。
                 answer = self.ctx.asker(question.text)
+                if inspect.isawaitable(answer):
+                    answer = await answer
+                answer = str(answer)
                 question.answered = True
                 question.answer = answer
                 assumptions.append(f"{question.text} → {answer}")

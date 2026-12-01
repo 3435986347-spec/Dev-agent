@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DevAgent · 对话式开发台</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">◈</span>
+    <div>
+      <div class="brand-name">DevAgent</div>
+      <div class="brand-sub">从一句需求到一个能跑的项目</div>
+    </div>
+  </div>
+
+  <div class="run-picker">
+    <label for="run-select">历史运行</label>
+    <select id="run-select"><option value="">（新对话）</option></select>
+  </div>
+
+  <div class="topbar-right">
+    <div class="chips" id="chips">
+      <span class="chip" id="chip-phase">空闲</span>
+      <span class="chip" id="chip-steps">0 步</span>
+      <span class="chip" id="chip-tokens">0 tok</span>
+      <span class="chip" id="chip-cost">$0.0000</span>
+    </div>
+    <button class="icon-btn" id="theme-toggle" title="切换主题">◐</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左：对话 -->
+  <section class="chat">
+    <div class="messages" id="messages">
+      <div class="empty" id="empty-state">
+        <h2>说说你想做什么</h2>
+        <p>例如：<em>做一个待办事项 Web 应用，FastAPI + SQLite，带 pytest 测试和 README</em></p>
+        <p class="hint">运行时会实时显示阶段、工具调用、测试结果与审查结论；需要澄清时我会在这里提问。</p>
+      </div>
+    </div>
+
+    <form class="composer" id="composer">
+      <textarea id="input" rows="3" placeholder="描述需求，Enter 发送，Shift+Enter 换行"></textarea>
+      <div class="composer-actions">
+        <div class="options">
+          <label class="opt">模型
+            <select id="opt-provider">
+              <option value="deepseek">deepseek</option>
+              <option value="mock">mock（不调模型）</option>
+            </select>
+          </label>
+          <label class="opt"><input type="checkbox" id="opt-dry" /> dry-run（不真执行）</label>
+          <label class="opt">步数 <input type="number" id="opt-steps" value="60" min="5" max="300" /></label>
+          <label class="opt">预算 $<input type="number" id="opt-cost" value="1.5" step="0.1" min="0.1" /></label>
+        </div>
+        <div class="buttons">
+          <button type="button" class="btn ghost" id="cancel-btn" hidden>停止</button>
+          <button type="submit" class="btn primary" id="send-btn">开始</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <!-- 右：检查器 -->
+  <aside class="inspector">
+    <div class="panel">
+      <h3>阶段</h3>
+      <ol class="phases" id="phases"></ol>
+    </div>
+
+    <div class="panel">
+      <h3>计划</h3>
+      <ul class="tasks" id="tasks"><li class="muted">还没有计划</li></ul>
+    </div>
+
+    <div class="panel">
+      <h3>DoD</h3>
+      <ul class="dod" id="dod"><li class="muted">未计算</li></ul>
+    </div>
+
+    <div class="panel">
+      <h3>产物</h3>
+      <ul class="files" id="artifacts"><li class="muted">暂无</li></ul>
+    </div>
+
+    <div class="panel">
+      <h3>工作区</h3>
+      <ul class="files" id="files"><li class="muted">暂无</li></ul>
+    </div>
+  </aside>
+</main>
+
+<div class="drawer" id="drawer" hidden>
+  <div class="drawer-head">
+    <span id="drawer-title">文件</span>
+    <button class="icon-btn" id="drawer-close">✕</button>
+  </div>
+  <pre class="drawer-body" id="drawer-body"></pre>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

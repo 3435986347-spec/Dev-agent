@@ -1,0 +1,19 @@
+# 2026-12-01 23:53:43 | commit: 8f6d4f3
+# M8 对话式 Web UI
+
+$ uv run devagent serve --port 8765
+$ curl -s http://127.0.0.1:8765/api/health
+{"ok":true,"runs_dir":"runs"}
+$ uv run pytest tests/integration/test_web_api.py -q
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+15 passed, 1 warning in 1.52s
+
+# 截图（Playwright 实拍，1440x900）
+docs/evidence/M8/ui-dark.png
+docs/evidence/M8/ui-drawer.png
+docs/evidence/M8/ui-empty.png
+docs/evidence/M8/ui-live-done.png
+docs/evidence/M8/ui-live-dryrun.png
+docs/evidence/M8/ui-live-mid.png
+docs/evidence/M8/ui-question.png
+docs/evidence/M8/ui-run.png

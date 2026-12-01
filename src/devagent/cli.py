@@ -842,6 +842,33 @@ def doctor(
         console.print(f"  [yellow]缺失：{missing}[/yellow]")
 
 
+@app.command("serve")
+def serve(
+    host: str = typer.Option("127.0.0.1", help="监听地址（默认只允许本机）"),
+    port: int = typer.Option(8000, help="端口"),
+    runs_dir: Path = typer.Option(Path("runs"), "--runs-dir"),
+) -> None:
+    """启动对话式 Web UI。
+
+    默认只监听 127.0.0.1：这个界面能把任意需求送进 agent，
+    bind 到 0.0.0.0 等于把执行权交给网络上的任何人。
+    """
+    from devagent.web.app import create_app
+    from devagent.web.manager import RunManager
+
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        console.print(
+            f"[yellow]警告：监听 {host} 会把 agent 的执行能力暴露到本机之外。"
+            "确认你清楚风险再继续。[/yellow]"
+        )
+
+    app_obj = create_app(RunManager(runs_dir=runs_dir))
+    console.print(f"DevAgent UI → [bold]http://{host}:{port}[/bold]  （Ctrl+C 退出）")
+    import uvicorn
+
+    uvicorn.run(app_obj, host=host, port=port, log_level="warning")
+
+
 def main() -> None:
     app()
 
