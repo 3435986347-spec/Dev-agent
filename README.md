@@ -28,6 +28,7 @@
 | [docs/evals-gap.md](docs/evals-gap.md) | 评测任务 vs M0 要求的逐条对照（哪些能力其实没被验证） |
 | [docs/language-verification.md](docs/language-verification.md) | 11 门语言各自实际执行到哪一级 |
 | [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
+| [docs/design/remote-sandbox.md](docs/design/remote-sandbox.md) | 远程执行面的接口设计与验收标准（未实现） |
 
 ## 设计要点（三句话）
 
@@ -71,6 +72,11 @@ uv run devagent evals run --all --report reports/ACCEPTANCE.md
 # 语言配置：列出 11 门语言并探测本机工具链
 uv run devagent languages list
 uv run devagent languages list --verify
+
+# 体检与沙箱
+uv run devagent doctor
+uv run devagent sandbox backends
+uv run python scripts/verify_sandbox.py --backend local
 
 # 体检与沙箱
 uv run devagent doctor
