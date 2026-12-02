@@ -455,7 +455,8 @@ async function submitRequirement(text) {
     max_steps: Number($("opt-steps").value) || 60,
     budget_cost: Number($("opt-cost").value) || 1.5,
     interactive: true,
-    allow_local: true,
+    // local 闸门由服务端按 DEVAGENT_ALLOW_LOCAL 判定，前端不再声称"允许"
+    allow_local: false,
   };
   addUserMessage(text);
   $("empty-state")?.remove();

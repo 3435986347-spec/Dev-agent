@@ -124,9 +124,17 @@ def detect_language(workspace: Path, lang_dir: Path = DEFAULT_LANG_DIR) -> Langu
 
 
 def create_sandbox(
-    workspace: Path, *, run_id: str, backend: str | None = None
+    workspace: Path,
+    *,
+    run_id: str,
+    backend: str | None = None,
+    allow_local_run: bool = False,
 ) -> Sandbox:
-    """按注册表创建沙箱。默认选"已验证的最强后端"。"""
+    """按注册表创建沙箱。默认选"已验证的最强后端"。
+
+    local 后端的闸门在这里再做一次（`_prepare_services` 已经拦过一次）：
+    `create_sandbox` 是公开函数，直接调它也必须过 `DEVAGENT_ALLOW_LOCAL` 这道门。
+    """
     chosen = resolve_backend(backend)
     if chosen == "seatbelt":
         from devagent.sandbox.seatbelt import SeatbeltSandbox
@@ -139,6 +147,8 @@ def create_sandbox(
         return DockerSandbox(workspace, run_id=run_id)
     if chosen != "local":
         raise ConfigError(f"未知沙箱后端: {chosen}（可选 seatbelt / docker / local）")
+    if not (allow_local_run or allow_local()):
+        raise ConfigError(LOCAL_RISK_NOTICE)
     return LocalSandbox(workspace, run_id=run_id)
 
 
@@ -158,7 +168,13 @@ def _prepare_services(
         # 需要显式 DEVAGENT_ALLOW_LOCAL=1（评测与开发脚本在代码里显式传 allow_local_run）。
         raise ConfigError(LOCAL_RISK_NOTICE)
 
-    sandbox: Sandbox | None = create_sandbox(store.workspace, run_id=store.run_id, backend=chosen)
+    sandbox: Sandbox | None = create_sandbox(
+        store.workspace,
+        run_id=store.run_id,
+        backend=chosen,
+        # 上面已经过了闸门，这里显式放行，避免 create_sandbox 再拦一次
+        allow_local_run=True,
+    )
     return sandbox, policy, language
 
 

@@ -379,34 +379,45 @@ def sandbox_doctor(
 def sandbox_backends() -> None:
     """列出所有沙箱后端及其验证状态（verified 只能由验证脚本写入）。"""
     from devagent.sandbox.backends import (
+        BACKEND_CAPABILITIES,
         BACKEND_ORDER,
+        CAPABILITY_LABELS,
         LOCAL_LIMITS,
         allow_local,
+        backend_status_label,
         load_records,
-        resolve_backend,
+        resolve_backend_with_reason,
     )
 
     records = load_records()
-    table = Table("backend", "可用", "已验证", "验证时间", "commit", "说明")
+    table = Table("backend", "可用", "状态", "声明能力", "验证时间", "commit", "说明")
     for name in BACKEND_ORDER:
         record = records.get(name)
         available, detail = _probe_backend(name)
+        declared = BACKEND_CAPABILITIES.get(name, ())
+        caps = "、".join(CAPABILITY_LABELS.get(cap, cap) for cap in declared) or "无（不提供隔离）"
         table.add_row(
             name,
             "是" if available else "否",
-            "是" if (record and record.verified) else "否",
+            backend_status_label(record),
+            caps,
             (record.verified_at or "-") if record else "-",
             (record.verified_commit or "-") if record else "-",
             (record.detail if record and record.detail else detail)[:60],
         )
     console.print(table)
 
-    chosen = resolve_backend()
-    console.print(f"\n默认后端：{chosen}")
+    chosen, reason = resolve_backend_with_reason()
+    reason_text = {
+        "explicit": "显式指定",
+        "verified": "已验证的最强后端",
+        "fallback": "兜底",
+    }[reason]
+    console.print(f"\n默认后端：{chosen}（{reason_text}）")
     if chosen == "local":
         state = "已设置" if allow_local() else "未设置"
         console.print(
-            "[yellow]当前只有 local 可用：它防手滑、不防恶意代码。"
+            "[yellow]local 后端未隔离（基础检查通过），它防手滑、不防恶意代码。"
             f"真实运行需要 DEVAGENT_ALLOW_LOCAL=1（当前{state}）。[/yellow]"
         )
         for item in LOCAL_LIMITS:
@@ -705,7 +716,9 @@ def evals_run(
     only = list(task) if task else None
     summary = asyncio.run(runner.run_all(only=only, repeat=repeat, jobs=jobs))
 
-    table = Table("任务", "状态", "通过率", "步数(均值±σ)", "耗时(均值±σ)", "tokens", "说明")
+    table = Table(
+        "任务", "状态", "n", "单次通过率", "步数(均值±σ)", "耗时(均值±σ)", "tokens", "说明"
+    )
     for item in summary.results:
         marks = {
             "pass": "[green]通过[/green]",
@@ -716,19 +729,32 @@ def evals_run(
         mark = marks[item.status]
         steps_mean, steps_sd = item.step_stats
         dur_mean, dur_sd = item.duration_stats
+        n_cell = f"{item.attempt_count}" + ("（样本小）" if item.sample_small else "")
         table.add_row(
             item.task_id,
             mark,
+            n_cell,
             f"{item.pass_rate:.0%}",
             f"{steps_mean:.0f}±{steps_sd:.0f}",
             f"{dur_mean:.0f}s±{dur_sd:.0f}",
             f"{item.tokens:,}",
-            item.reason[:50],
+            item.reason[:40],
         )
     console.print(table)
     console.print(
-        f"\n通过 {summary.pass_count} / 失败 {summary.fail_count} / 跳过 {summary.skip_count}"
-        f"　通过率 {summary.pass_rate:.0%}　加权得分 {summary.weighted_score:.2f}"
+        f"\n通过 {summary.pass_count} / 不稳定 {summary.unstable_count} / "
+        f"失败 {summary.fail_count} / 跳过 {summary.skip_count}"
+    )
+    console.print(
+        f"单次通过率 {summary.single_run_pass_rate:.0%}"
+        f"（{summary.passed_attempts}/{summary.executed_attempts}）　"
+        f"稳定任务率 {summary.stable_task_rate:.0%}"
+        f"（{summary.pass_count}/{len(summary.executed_tasks)}）　"
+        f"加权得分 {summary.weighted_score:.2f}"
+    )
+    console.print(
+        f"配置：后端 {summary.backend} / --jobs {summary.jobs} / --repeat {summary.repeat}"
+        f" / commit {summary.commit}"
     )
 
     path = write_report(summary, report)
@@ -789,7 +815,7 @@ def doctor(
     from devagent.config.secrets import DEFAULT_ENV_PATH, check_permissions
     from devagent.lang.probe import probe_all
     from devagent.lang.registry import LanguageRegistry
-    from devagent.sandbox.backends import load_records, resolve_backend
+    from devagent.sandbox.backends import load_records
 
     console.print("[bold]1. 密钥[/bold]")
     target = DEFAULT_ENV_PATH.expanduser()
@@ -824,14 +850,18 @@ def doctor(
             console.print("  项目目录的 .env 只含非密钥变量（PATH 等），可以保留")
 
     console.print("\n[bold]2. 沙箱后端[/bold]")
-    chosen = resolve_backend()
+    from devagent.sandbox.backends import backend_status_label, resolve_backend_with_reason
+
+    chosen, reason = resolve_backend_with_reason()
     records = load_records()
     for name in ("seatbelt", "docker", "local"):
         ok, detail = _probe_backend(name)
         record = records.get(name)
-        mark = "已验证" if (record and record.verified) else "未验证"
-        console.print(f"  {name:<9} 可用={'是' if ok else '否':<2} {mark:<6} {detail[:60]}")
-    console.print(f"  默认后端：{chosen}")
+        console.print(
+            f"  {name:<9} 可用={'是' if ok else '否':<2} "
+            f"{backend_status_label(record):<18} {detail[:52]}"
+        )
+    console.print(f"  默认后端：{chosen}（{reason}）")
 
     console.print("\n[bold]3. 语言工具链[/bold]")
     statuses = asyncio.run(probe_all(LanguageRegistry.load().all()))
@@ -840,6 +870,31 @@ def doctor(
     console.print(f"  就绪 {len(ready)}/{len(statuses)}：{', '.join(sorted(ready))}")
     if missing:
         console.print(f"  [yellow]缺失：{missing}[/yellow]")
+
+
+@app.command("capabilities")
+def capabilities_cmd(
+    write_readme: bool = typer.Option(
+        False, "--update-readme", help="把表格写回 README 的 capabilities 标记区间"
+    ),
+    results: Path | None = typer.Option(
+        None, "--results", help="用哪份评测结果判定语言覆盖（默认 latest.json）"
+    ),
+) -> None:
+    """能力成熟度表：已验证 / 已实现未验证 / 未实现。"""
+    from devagent.eval.capabilities import all_rows, render_table, update_readme
+    from devagent.eval.runner import EvalSummary, load_latest
+
+    summary: EvalSummary | None = None
+    if results is not None:
+        summary = EvalSummary.model_validate_json(results.read_text(encoding="utf-8"))
+    else:
+        summary = load_latest()
+    rows = all_rows(summary)
+    console.print(render_table(rows))
+    if write_readme:
+        changed = update_readme(summary=summary)
+        console.print("README 已更新" if changed else "README 无变化或缺少标记")
 
 
 @app.command("serve")

@@ -79,6 +79,18 @@ class TaskOutcome(BaseModel):
             return 1.0 if self.status == "pass" else 0.0
         return round(sum(1 for a in self.attempts if a.status == "pass") / len(self.attempts), 3)
 
+    @property
+    def attempt_count(self) -> int:
+        """实际执行次数（跳过不算）。"""
+        if self.attempts:
+            return sum(1 for a in self.attempts if a.status != "skip")
+        return 0 if self.status == "skip" else 1
+
+    @property
+    def sample_small(self) -> bool:
+        """样本量不足 5 次时，通过率不足以支撑"稳定"结论。"""
+        return 0 < self.attempt_count < 5
+
     def _sample(self) -> list[Attempt]:
         """统计用哪几次：优先用通过的（失败的重试通常更长，混进去会误导）。"""
         passed = [a for a in self.attempts if a.status == "pass"]
@@ -125,6 +137,17 @@ class EvalSummary(BaseModel):
     model: str | None = None
     results: list[TaskOutcome] = Field(default_factory=list)
     env: dict[str, Any] = Field(default_factory=dict)
+    # 运行配置：报告头部必须能回答"这份数字是哪次、用什么参数跑出来的"
+    backend: str | None = None
+    backend_reason: str | None = None
+    jobs: int = 1
+    repeat: int = 1
+    commit: str | None = None
+    task_timeout_s: float | None = None
+
+    @property
+    def duration_s(self) -> float:
+        return round((self.finished_at - self.started_at).total_seconds(), 1)
 
     @property
     def pass_count(self) -> int:
@@ -139,20 +162,62 @@ class EvalSummary(BaseModel):
         return sum(1 for item in self.results if item.status == "skip")
 
     @property
+    def unstable_count(self) -> int:
+        return sum(1 for item in self.results if item.status == "unstable")
+
+    @property
+    def executed_tasks(self) -> list[TaskOutcome]:
+        """实际执行过的任务（跳过的不进任何分母）。"""
+        return [item for item in self.results if item.status != "skip"]
+
+    @property
+    def executed_attempts(self) -> int:
+        """实际执行次数。没有 attempts 明细的旧结果按"每个非跳过任务 1 次"计。"""
+        total = 0
+        for item in self.results:
+            if item.attempts:
+                total += sum(1 for a in item.attempts if a.status != "skip")
+            elif item.status != "skip":
+                total += 1
+        return total
+
+    @property
+    def passed_attempts(self) -> int:
+        total = 0
+        for item in self.results:
+            if item.attempts:
+                total += sum(1 for a in item.attempts if a.status == "pass")
+            elif item.status == "pass":
+                total += 1
+        return total
+
+    @property
+    def single_run_pass_rate(self) -> float:
+        """单次通过率 = 通过次数 / 实际执行次数（不含跳过）。"""
+        n = self.executed_attempts
+        return round(self.passed_attempts / n, 4) if n else 0.0
+
+    @property
+    def stable_task_rate(self) -> float:
+        """稳定任务率 = 全部重复都通过的任务数 / 实际执行任务数。"""
+        n = len(self.executed_tasks)
+        return round(self.pass_count / n, 4) if n else 0.0
+
+    @property
     def total_weight(self) -> float:
-        return sum(item.weight for item in self.results) or 1.0
+        """加权分母：跳过任务不计入（否则"跳过"会稀释得分）。"""
+        return sum(item.weight for item in self.executed_tasks) or 1.0
 
     @property
     def weighted_score(self) -> float:
-        earned = sum(item.weight for item in self.results if item.status == "pass")
+        """加权得分 = Σ{w_i : 任务状态=通过} / Σ{w_i : 任务状态≠跳过}。"""
+        earned = sum(item.weight for item in self.executed_tasks if item.status == "pass")
         return round(earned / self.total_weight, 4)
 
     @property
     def pass_rate(self) -> float:
-        counted = [item for item in self.results if item.status != "skip"]
-        if not counted:
-            return 0.0
-        return round(sum(1 for item in counted if item.status == "pass") / len(counted), 4)
+        """保留旧名字，语义等于 `stable_task_rate`（任务级，不是单次）。"""
+        return self.stable_task_rate
 
 
 class EvalRunner:
@@ -239,6 +304,9 @@ class EvalRunner:
 
         results = list(await asyncio.gather(*(run_one(path) for path in paths)))
 
+        from devagent.sandbox.backends import git_commit, resolve_backend_with_reason
+
+        backend, backend_reason = resolve_backend_with_reason()
         summary = EvalSummary(
             started_at=started,
             finished_at=datetime.now(UTC),
@@ -246,6 +314,12 @@ class EvalRunner:
             model=model,
             results=results,
             env=await self.collect_env(),
+            backend=backend,
+            backend_reason=backend_reason,
+            jobs=jobs,
+            repeat=repeat,
+            commit=git_commit(),
+            task_timeout_s=self.task_timeout_s,
         )
         self._persist(summary)
         return summary

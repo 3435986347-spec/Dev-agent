@@ -31,8 +31,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from devagent.sandbox.backends import (
+    BACKEND_CAPABILITIES,
+    CAPABILITY_CHECKS,
+    CAPABILITY_LABELS,
     LOCAL_LIMITS,
     BackendRecord,
+    backend_status_label,
+    evaluate,
     git_commit,
     write_record,
 )
@@ -344,10 +349,15 @@ async def run_checks(backend: str) -> tuple[BackendRecord, list[tuple[str, str, 
     failures = [name for name, status, _ in rows if status == "fail"]
     record = BackendRecord(
         name=backend,
-        verified=not failures,
-        verified_at=datetime.now(UTC).isoformat(timespec="seconds") if not failures else None,
-        verified_commit=git_commit() if not failures else None,
+        # verified 由 evaluate() 按"声明能力是否全部被检查覆盖"重算，
+        # 这里给的值只是初值，最终以 evaluate 为准。
+        verified=False,
+        verified_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        verified_commit=git_commit(),
+        checked_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        checked_commit=git_commit(),
         checks=checks,
+        declared=list(BACKEND_CAPABILITIES.get(backend, ())),
         detail=(
             f"全部 {sum(1 for _, s, _ in rows if s == 'pass')} 项通过"
             if not failures
@@ -358,7 +368,7 @@ async def run_checks(backend: str) -> tuple[BackendRecord, list[tuple[str, str, 
             "macOS 无 cgroup：内存与进程数是看门狗式限制，不是硬上限",
         ],
     )
-    return record, rows
+    return evaluate(record), rows
 
 
 def main() -> int:
@@ -377,8 +387,10 @@ def main() -> int:
         record = BackendRecord(
             name=args.backend,
             verified=False,
+            declared=list(BACKEND_CAPABILITIES.get(args.backend, ())),
             detail=f"无法启动：{type(exc).__name__}: {exc}"[:300],
         )
+        record = evaluate(record)
         rows = []
         if not args.no_write:
             write_record(record)
@@ -391,15 +403,32 @@ def main() -> int:
         mark = {"pass": "PASS", "fail": "FAIL", "n/a": " n/a"}[status]
         print(f"{mark}  {name:<{width}}  {detail[:70]}")
     print("-" * 72)
-    verdict = (
-        "全部通过，已写入验证记录" if record.verified else "未通过，记录为 verified=false"
-    )
-    print(f"结论：{verdict}")
+
+    declared = list(BACKEND_CAPABILITIES.get(args.backend, ()))
+    if declared:
+        print("能力覆盖（组内全部检查 pass 才算覆盖；n/a 不算）：")
+        for cap in declared:
+            checks = CAPABILITY_CHECKS.get(cap, ())
+            state = "覆盖" if cap in record.covered else "未覆盖"
+            detail = ", ".join(f"{c}={record.checks.get(c, '缺失')[:12]}" for c in checks)
+            print(f"  {CAPABILITY_LABELS.get(cap, cap):<10} {state}  {detail}")
+    else:
+        print("能力覆盖：该后端声明为「无隔离能力」，不存在可验证的隔离维度。")
+
+    label = backend_status_label(record)
+    print(f"状态：{label}（verified={record.verified}）")
     print(f"耗时：{time.perf_counter() - started:.1f}s")
 
     if not args.no_write:
         write_record(record)
-    return 0 if record.verified else 2
+
+    # 退出码：只有"已验证"才算成功。local 按设计永远不 verified，
+    # 它的成功标准是"基础检查通过"，否则脚本永远返回失败、没法用在 CI 里。
+    if record.verified:
+        return 0
+    if not declared and record.baseline_ok:
+        return 0
+    return 2
 
 
 if __name__ == "__main__":

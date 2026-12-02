@@ -57,6 +57,10 @@ def create_app(manager: RunManager | None = None) -> FastAPI:
 
     @app.post("/api/runs")
     async def start_run(payload: StartRequest) -> dict[str, Any]:
+        # 客户端说"允许 local"不算数：必须同时有 DEVAGENT_ALLOW_LOCAL=1。
+        # 否则这个字段就等于把 local 闸门交给了 HTTP 请求体（M8.0 修正）。
+        from devagent.sandbox.backends import allow_local as local_gate
+
         try:
             run_id = await manager.start(
                 requirement=payload.requirement,
@@ -66,7 +70,7 @@ def create_app(manager: RunManager | None = None) -> FastAPI:
                 budget_cost=payload.budget_cost,
                 interactive=payload.interactive,
                 task_file=payload.task_file,
-                allow_local=payload.allow_local,
+                allow_local=payload.allow_local and local_gate(),
             )
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"{type(exc).__name__}: {exc}") from exc

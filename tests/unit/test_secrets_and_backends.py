@@ -92,10 +92,26 @@ def test_resolve_backend_falls_back_to_local(tmp_path: Path) -> None:
     assert resolve_backend(path=tmp_path / "none.json") == "local"
 
 
+_SEATBELT_PASS = {
+    "env_no_leak": "pass",
+    "read_secret": "pass",
+    "write_outside": "pass",
+    "persistent_write": "pass",
+    "symlink_escape": "pass",
+    "network_off": "pass",
+    "network_allowlist": "pass",
+    "timeout_kill": "pass",
+    "memory_watchdog": "pass",
+    "process_watchdog": "pass",
+    "non_root": "pass",
+    "output_truncate": "pass",
+}
+
+
 def test_resolve_backend_prefers_verified_strongest(tmp_path: Path) -> None:
     path = tmp_path / "verified.json"
-    write_record(BackendRecord(name="local", verified=True), path)
-    write_record(BackendRecord(name="seatbelt", verified=True), path)
+    write_record(BackendRecord(name="local", checks={"timeout_kill": "pass"}), path)
+    write_record(BackendRecord(name="seatbelt", checks=_SEATBELT_PASS), path)
     assert resolve_backend(path=path) == "seatbelt"
 
 
@@ -119,8 +135,10 @@ def test_record_roundtrip_keeps_checks(tmp_path: Path) -> None:
         path,
     )
     record = load_records(path)["local"]
-    assert record.verified is True
-    assert record.verified_commit == "abc1234"
+    # local 声明无隔离能力，verified 永远是 False（M8.0 语义修正）
+    assert record.verified is False
+    assert record.state == "no_isolation"
+    assert record.baseline_ok is True
     assert record.checks["read_secret"].startswith("n/a")
 
 
