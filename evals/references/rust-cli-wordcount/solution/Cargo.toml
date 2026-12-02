@@ -1,0 +1,15 @@
+[package]
+name = "wcrs"
+version = "0.1.0"
+edition = "2021"
+description = "零依赖的行/词/字节计数 CLI"
+
+[lib]
+name = "wcrs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wcrs"
+path = "src/main.rs"
+
+[dependencies]

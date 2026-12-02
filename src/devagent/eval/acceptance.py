@@ -14,10 +14,13 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+from devagent.sandbox.limits import toolchain_path
 
 ACCEPTANCE_DIR = Path("evals/acceptance")
 
@@ -34,6 +37,9 @@ def run_acceptance(
     script = script_for(task_id)
     if script is None:
         return None
+    # 验收脚本要调 go/cargo/npm：启动 agent 的 shell 未必把这些 bin 放进 PATH
+    env = dict(os.environ)
+    env["PATH"] = toolchain_path(env.get("PATH"))
     with tempfile.TemporaryDirectory(prefix="devagent-acceptance-") as scratch:
         try:
             proc = subprocess.run(
@@ -43,6 +49,7 @@ def run_acceptance(
                 text=True,
                 timeout=timeout_s,
                 check=False,
+                env=env,
             )
         except subprocess.TimeoutExpired:
             return False, f"验收脚本超时（{timeout_s:.0f}s）"

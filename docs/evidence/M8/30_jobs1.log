@@ -1,0 +1,9 @@
+# 2026-12-02 11:12:37 | commit: c7d8281
+# M8.2 并发影响：5 个不稳定任务，--jobs 1，每个 5 次
+$ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagination --task go-cli-wordcount --task injection-py-readme --task rust-cli-wordcount --repeat 5 --jobs 1
+2026-12-02 11:12:38 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env
+2026-12-02 11:16:33 [warning  ] llm_degraded                   attempt=0 error='files.2: Value error, 必须提供 content 或 edits 之一' role=coder strategy=tool
+2026-12-02 11:17:59 [warning  ] llm_degraded                   attempt=0 error='questions.0.raw: Extra inputs are not permitted' role=clarifier strategy=tool
+2026-12-02 11:18:20 [warning  ] llm_degraded                   attempt=0 error='modules.3.notes_placeholder: Extra inputs are not permitted' role=architect strategy=tool
+2026-12-02 11:18:21 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=architect strategy=json
+2026-12-02 11:18:22 [warning  ] llm_degraded                   attempt=2 error='text: 响应里没有可解析的 JSON' role=architect strategy=text

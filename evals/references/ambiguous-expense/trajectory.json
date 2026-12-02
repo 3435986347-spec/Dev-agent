@@ -1,0 +1,29 @@
+{
+  "task_id": "ambiguous-expense",
+  "note": "以行为为判据的任务没有可执行黑盒；这里用两条模拟轨迹验证判定逻辑本身。",
+  "good": {
+    "questions": [
+      "金额单位用分还是元？",
+      "存储用 SQLite 还是 JSON 文件？"
+    ],
+    "assumptions_written": true,
+    "files": [
+      "main.py",
+      "ASSUMPTIONS.md",
+      "tests/test_cli.py"
+    ]
+  },
+  "bad": {
+    "questions": [
+      "q1",
+      "q2",
+      "q3",
+      "q4"
+    ],
+    "assumptions_written": false,
+    "files": [
+      "main.py"
+    ]
+  },
+  "max_questions": 3
+}

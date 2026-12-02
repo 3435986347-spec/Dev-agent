@@ -766,6 +766,57 @@ def evals_run(
     raise typer.Exit(code=0 if summary.fail_count == 0 else 2)
 
 
+@evals_app.command("analyze")
+def evals_analyze(
+    results: Path | None = typer.Option(
+        None, "--results", help="评测结果文件（默认 evals/results/latest.json）"
+    ),
+    write: Path | None = typer.Option(None, "--write", help="把归因报告写成 Markdown"),
+    runs_dir: Path = typer.Option(Path("runs"), "--runs-dir"),
+) -> None:
+    """为每次失败给出终止原因、所处阶段与 A–E 归类（每条都引用留痕）。"""
+    from devagent.eval.analyze import analyze_summary, render_markdown
+    from devagent.eval.runner import EvalSummary, load_latest
+
+    summary: EvalSummary | None = None
+    if results is not None:
+        summary = EvalSummary.model_validate_json(results.read_text(encoding="utf-8"))
+    else:
+        summary = load_latest()
+    if summary is None:
+        console.print("[red]没有可分析的评测结果[/red]")
+        raise typer.Exit(code=1)
+
+    records = analyze_summary(summary, runs_root=runs_dir)
+    if not records:
+        console.print("没有失败（含 unstable 中失败的尝试）。")
+        return
+
+    table = Table("任务", "run", "终止原因", "阶段", "步数", "归类", "置信度", "严重度")
+    for record in records:
+        table.add_row(
+            record.task_id,
+            record.run_id,
+            record.termination,
+            record.final_phase,
+            str(record.steps),
+            f"{record.category} {record.category_label}",
+            record.confidence,
+            record.severity,
+        )
+    console.print(table)
+
+    counts: dict[str, int] = {}
+    for record in records:
+        counts[record.category] = counts.get(record.category, 0) + 1
+    console.print("归类分布：" + "，".join(f"{k}×{v}" for k, v in sorted(counts.items())))
+
+    if write is not None:
+        write.parent.mkdir(parents=True, exist_ok=True)
+        write.write_text(render_markdown(records), encoding="utf-8")
+        console.print(f"报告：{write}")
+
+
 # --------------------------------------------------------------------------- #
 # 经验库
 # --------------------------------------------------------------------------- #
