@@ -23,3 +23,5 @@ $ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagi
 2026-12-02 15:20:54 [warning  ] llm_degraded                   attempt=0 error='files.0.notes: Extra inputs are not permitted' role=coder strategy=tool
 2026-12-02 15:24:48 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
 2026-12-02 15:24:59 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:28:17 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:28:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool

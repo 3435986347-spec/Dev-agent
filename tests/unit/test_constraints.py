@@ -129,3 +129,22 @@ def test_state_brief_carries_strategy_note() -> None:
     assert "策略提示" not in state_brief(state)
     state.strategy_note = "上次方向错了，换思路"
     assert "上次方向错了" in state_brief(state)
+
+
+def test_block_reads_artifact_and_lists_constraints() -> None:
+    import json
+
+    from devagent.core.constraints import ARTIFACT_JSON, block
+
+    class _Ctx:
+        def read_artifact(self, name: str) -> str:
+            assert name == ARTIFACT_JSON
+            return json.dumps(
+                [{"id": "C1", "text": "不要修改 tests/", "source": "需求原文"}],
+                ensure_ascii=False,
+            )
+
+    text = block(_Ctx())  # type: ignore[arg-type]
+    assert "约束清单" in text
+    assert "C1" in text and "不要修改 tests/" in text
+    assert "写至少一个可执行断言" in text
