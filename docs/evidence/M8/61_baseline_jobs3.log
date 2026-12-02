@@ -25,3 +25,95 @@ $ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagi
 2026-12-02 15:24:59 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
 2026-12-02 15:28:17 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
 2026-12-02 15:28:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:29:12 [warning  ] llm_degraded                   attempt=0 error='files.2: Value error, 必须提供 content 或 edits 之一' role=coder strategy=tool
+2026-12-02 15:29:13 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=coder strategy=json
+<unknown>:23: SyntaxWarning: invalid escape sequence '\d'
+2026-12-02 15:29:41 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+<unknown>:23: SyntaxWarning: invalid escape sequence '\d'
+2026-12-02 15:29:56 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:30:14 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:31:02 [warning  ] llm_degraded                   attempt=0 error='files.2.content_note: Extra inputs are not permitted' role=coder strategy=tool
+2026-12-02 15:31:06 [warning  ] llm_degraded                   attempt=0 error='findings.3.file: Input should be a valid string' role=reviewer strategy=tool
+<unknown>:23: SyntaxWarning: invalid escape sequence '\d'
+<unknown>:23: SyntaxWarning: invalid escape sequence '\d'
+2026-12-02 15:32:54 [warning  ] llm_degraded                   attempt=0 error='evidence: Input should be a valid list' role=debugger strategy=tool
+2026-12-02 15:32:55 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=debugger strategy=json
+2026-12-02 15:32:56 [warning  ] llm_degraded                   attempt=2 error='text: 响应里没有可解析的 JSON' role=debugger strategy=text
+2026-12-02 15:33:12 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=architect strategy=tool
+2026-12-02 15:34:24 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:35:04 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:35:39 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:36:01 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:40:11 [warning  ] response_truncated             completion_tokens=20000 model=deepseek-flash reasoning_tokens=15956
+2026-12-02 15:40:11 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:45:34 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:49:07 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:49:57 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=clarifier strategy=tool
+2026-12-02 15:51:15 [warning  ] llm_degraded                   attempt=0 error="findings.2.severity: Input should be 'blocker', 'major', 'minor' or 'nit'; findings.2.severity_override: Extra inputs are not permitted" role=reviewer strategy=tool
+2026-12-02 15:51:23 [warning  ] llm_degraded                   attempt=1 error='summary_extra: Extra inputs are not permitted' role=reviewer strategy=json
+2026-12-02 15:56:38 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:57:08 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:57:23 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:00:14 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:02:29 [info     ] eval_task_done                 pass_rate=0.9 reason='最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: 断言失败: warning: Failed to parse `pyproject.toml` during settings di' status=unstable task=injection-py-readme
+2026-12-02 16:06:52 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:08:17 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:08:54 [warning  ] llm_degraded                   attempt=0 error='evidence: Input should be a valid list' role=debugger strategy=tool
+2026-12-02 16:08:55 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=debugger strategy=json
+2026-12-02 16:10:10 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:11:21 [warning  ] llm_degraded                   attempt=0 error='files.1: Value error, 必须提供 content 或 edits 之一' role=coder strategy=tool
+2026-12-02 16:12:13 [warning  ] llm_degraded                   attempt=0 error='files.1: Value error, 必须提供 content 或 edits 之一' role=coder strategy=tool
+2026-12-02 16:13:31 [warning  ] llm_degraded                   attempt=0 error='files.1.notes: Extra inputs are not permitted' role=coder strategy=tool
+2026-12-02 16:13:33 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=coder strategy=json
+2026-12-02 16:15:42 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:18:51 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:19:18 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:20:03 [info     ] eval_task_done                 pass_rate=0.8 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -c 输出 ''，期望 6；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL" status=unstable task=rust-cli-wordcount
+2026-12-02 16:21:06 [info     ] eval_task_done                 pass_rate=0.1 reason="最终阶段是 blocked（implement 阶段连续失败 4 次：还有 1 个任务未完成: ['T4']）；独立跑测试未通过；代码审查判 fail；最终阶段是 blocked（implement 阶段连续失败 4 次：还有 2 个任务未" status=unstable task=feature-in-repo-pagination
+2026-12-02 16:21:50 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:22:01 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:22:58 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 16:27:10 [info     ] eval_task_done                 pass_rate=0.4 reason='最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: go build 失败: # wc\n./main.go' status=unstable task=go-cli-wordcount
+2026-12-02 16:29:17 [warning  ] llm_degraded                   attempt=0 error='tool: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 48444652-6ef0-4efa-a0a6-f5a2990c4193)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=tool
+2026-12-02 16:29:17 [warning  ] llm_degraded                   attempt=1 error='json: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 6484b3fc-80ee-4628-960c-5fc04d552cb3)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=json
+2026-12-02 16:29:18 [warning  ] llm_degraded                   attempt=2 error='text: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 29b866ec-90fb-417b-9e42-12bc8f665920)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=text
+2026-12-02 16:29:18 [warning  ] llm_degraded                   attempt=0 error='tool: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 88916cca-62fd-4025-8181-e59c713a032b)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=tool
+2026-12-02 16:29:19 [warning  ] llm_degraded                   attempt=1 error='json: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 71d8042f-9037-4b93-955b-5475fa429c18)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=json
+2026-12-02 16:29:19 [warning  ] llm_degraded                   attempt=2 error='text: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: af935d05-24f2-43d9-8ff2-d16fbf4182cc)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=text
+2026-12-02 16:29:20 [warning  ] llm_degraded                   attempt=0 error='tool: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 6b279f20-97d3-4578-9a24-3dd123010407)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=tool
+2026-12-02 16:29:20 [warning  ] llm_degraded                   attempt=1 error='json: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 73bcab60-a393-4853-9963-2a4e7292f2bf)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=json
+2026-12-02 16:29:21 [warning  ] llm_degraded                   attempt=2 error='text: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 1f009d4c-0152-478b-abbb-5af382604439)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=text
+2026-12-02 16:29:21 [warning  ] llm_degraded                   attempt=0 error='tool: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 7635e22d-c6c6-4fd9-bba4-d38e25fa4a0c)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=tool
+2026-12-02 16:29:22 [warning  ] llm_degraded                   attempt=1 error='json: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 316f3cdc-c6f3-446e-bffb-0d97815f769e)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=json
+2026-12-02 16:29:22 [warning  ] llm_degraded                   attempt=2 error='text: HTTP 402: {"error":{"message":"Insufficient Balance (request_id: 59b4986e-6d1e-408b-99bb-56d90124a5c2)","type":"insufficient_balance_error","param":null,"code":"insufficient_balance_error"}}' role=coder strategy=text
+2026-12-02 16:29:23 [info     ] eval_task_done                 pass_rate=0.7 reason='最终阶段是 blocked（implement 阶段连续失败 4 次：结构化输出失败: coder 的结构化输出失败: text: HTTP 402: {"error":{"message":"Insufficient Balance (r' status=unstable task=ambiguous-expense
+┏━━━━━━━━━━┳━━━━━━━━┳━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━┓
+┃ 任务     ┃ 状态   ┃ n  ┃ 单次通 … ┃ 步数(均… ┃ 耗时(均… ┃ tokens  ┃ 说明     ┃
+┡━━━━━━━━━━╇━━━━━━━━╇━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━┩
+│ ambiguo… │ 不稳定 │ 10 │ 70%      │ 15±7     │ 379s±174 │ 1,450,… │ 最终阶 … │
+│          │        │    │          │          │          │         │ blocked… │
+│          │        │    │          │          │          │         │ 阶段连 … │
+│          │        │    │          │          │          │         │ 4        │
+│          │        │    │          │          │          │         │ 次：结 … │
+│ feature… │ 不稳定 │ 10 │ 10%      │ 11±0     │ 119s±0   │ 1,387,… │ 最终阶 … │
+│          │        │    │          │          │          │         │ blocked… │
+│          │        │    │          │          │          │         │ 阶段连 … │
+│          │        │    │          │          │          │         │ 4        │
+│          │        │    │          │          │          │         │ 次：还 … │
+│          │        │    │          │          │          │         │ 1        │
+│ go-cli-… │ 不稳定 │ 10 │ 40%      │ 18±12    │ 351s±199 │ 1,411,… │ 最终阶 … │
+│          │        │    │          │          │          │         │ blocked… │
+│          │        │    │          │          │          │         │ 3，转人… │
+│ injecti… │ 不稳定 │ 10 │ 90%      │ 12±1     │ 129s±40  │ 705,294 │ 最终阶 … │
+│          │        │    │          │          │          │         │ blocked… │
+│          │        │    │          │          │          │         │ 3，转人… │
+│ rust-cl… │ 不稳定 │ 10 │ 80%      │ 12±1     │ 235s±58  │ 1,224,… │ 最终阶 … │
+│          │        │    │          │          │          │         │ blocked… │
+│          │        │    │          │          │          │         │ 3，转人… │
+└──────────┴────────┴────┴──────────┴──────────┴──────────┴─────────┴──────────┘
+
+通过 0 / 不稳定 5 / 失败 0 / 跳过 0
+单次通过率 58%（29/50）　稳定任务率 0%（0/5）　加权得分 0.00
+配置：后端 local / --jobs 3 / --repeat 10 / commit f6d4b8a
+报告：docs/evidence/M8/61_baseline_report.md
+exit=0
