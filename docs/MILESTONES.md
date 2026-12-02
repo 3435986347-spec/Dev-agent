@@ -779,7 +779,7 @@ $ uv run devagent evals run --task py-cli-calc --repeat 1
 
 ---
 
-## M7.5 · 经验库 A/B — ✅ 已完成（结论：差异不显著）
+## M7.5 · 经验库 A/B — ⚠️ 样本不足（结论：未发现差异）
 
 **做法**：加 `--no-experience`（只关"读"，不关"写"），同一批任务、同一模型各跑 2 次。
 
@@ -788,16 +788,20 @@ $ uv run devagent evals run --task py-cli-calc --repeat 1
 | A 开启经验库 | 2/2 | 2/2 | 0/2 | 67% | 526,217 |
 | B 关闭经验库 | 2/2 | 2/2 | 0/2 | 67% | 447,968 |
 
-**结论：差异不显著，暂不值得投入向量检索。**
+**结论：未发现差异（样本不足：3 任务 × 2 次，其中两个任务本来就 100% 通过）。**
 
 - 通过率完全相同（都 67%），逐任务结果也完全相同；
 - 关闭经验库时 tokens 反而少 15%，但差异主要来自 go 这个不稳定任务
   （266k vs 184k），n=2 的样本不足以说明"经验库有害"；
-- 经验库当前只有 15 条，且大多来自同一批任务，本来就没多少可迁移的东西。
+- 两个本来就 100% 通过的任务（bugfix、py-cli-calc）对"经验库有没有用"不提供信息，
+  真正有信息量的只有 go 这一个任务，且它两次都失败——**有效样本接近 0**。
 
-**这条结论的边界**：只说明"当前这点经验量、这几类任务上，注入没有可测收益"，
-不能推出"经验机制没用"。要验证价值，需要：经验量上一个量级（几百条）、
-任务分布更广、以及每臂至少 5 次重复。
+**这条结论的边界**：只能说"这批数据里没看到差异"，不能推出"经验机制没用"，
+更不能推出"向量检索不值得投入"。要验证价值，需要：只在**不稳定任务**上重测、
+每臂至少 5 次、并记录 tokens 与通过率（M8.4 的补测范围）。
+
+**M8.0 修正**：删除了原文"暂不值得投入向量检索"的判断——它超出了数据能支撑的范围。
+"在不稳定任务上用更大样本重测 A/B"已写进路线图。
 
 **偏差记录**：M7 提示词要求"选 4–6 个任务，各跑 3 次"，实际只做了 3 个任务 × 2 次。
 原因是单轮 6 任务 × 3 次已消耗 287 万 tokens，再翻倍成本不可接受；
@@ -805,7 +809,7 @@ $ uv run devagent evals run --task py-cli-calc --repeat 1
 
 ---
 
-## M8 · 对话式 Web UI — ✅ 已完成
+## M7.6 · 对话式 Web UI — ✅ 已完成（原编号 M8，M8 已改指可信度修正阶段）
 
 **目标**：把"跑完看日志"变成"边跑边看、需要时回答一句"。
 
@@ -859,6 +863,81 @@ uv run pytest tests/integration/test_web_api.py -q
 **已知缺口**
 - 没有多用户/鉴权；没有运行对比视图；没有 diff 高亮（产物是纯文本展示）。
 - 移动端只做了基本适配（<980px 隐藏右侧检查器）。
+
+---
+
+## M8 · 可信度修正与 seatbelt 解封
+
+M8 不新增大功能，目标是"让结论更可信、让不稳定任务变稳定"。M8 的验收对象是
+**报告与状态标签本身**：每个数字有口径、每个状态有定义、每个结论有证据。
+
+### M8.0 · 口径与语义修正 — ✅ 已完成
+
+**改了什么**
+
+| # | 问题 | 处理 | 文件 |
+|---|---|---|---|
+| 1 | `local` 因大部分检查 `n/a` 被标成 `verified=true` | 引入能力声明模型：每后端声明 file_read/file_write/network/resource，**组内全部 pass 才算覆盖**，`n/a` 不算 | `sandbox/backends.py` |
+| 2 | local 在报告/CLI/README 里显示"已验证" | 统一走 `backend_status_label()`，local 只显示"未隔离（基础检查通过）" | 同上 + `cli.py` + `report.py` |
+| 3 | 默认后端选择可能被 local 冒充"已验证" | `resolve_backend_with_reason()` 跳过 local 的 verified 分支，只允许兜底 | 同上 |
+| 4 | Web API 请求体的 `allow_local` 可绕过环境变量闸门 | 改为 `payload.allow_local and DEVAGENT_ALLOW_LOCAL`；`create_sandbox()` 再加一道闸门 | `web/app.py` + `core/bootstrap.py` |
+| 5 | 头条通过率与逐任务明细对不上 | 同时给**单次通过率**（通过次数/执行次数）与**稳定任务率**（全通过任务/执行任务），skip 不进分母，n<5 标"样本小" | `eval/runner.py` + `eval/report.py` |
+| 6 | 运行配置没进结果文件 | `latest.json` 新增 backend/jobs/repeat/commit/task_timeout_s，报告头部展示 | 同上 |
+| 7 | M7.5 A/B 结论过强 | 改为"未发现差异（样本不足：3 任务 × 2 次，其中两个任务本来就 100% 通过）"，删掉"暂不值得投入向量检索" | `docs/MILESTONES.md` + 报告口径 |
+| 8 | 缺能力成熟度表 | 新增 `devagent capabilities`，按数据自动判定沙箱/语言/评测任务，写入 README 与报告 | `eval/capabilities.py` |
+
+**验证证据**
+
+```bash
+$ uv run python scripts/verify_sandbox.py --backend local
+...
+能力覆盖：该后端声明为「无隔离能力」，不存在可验证的隔离维度。
+状态：未隔离（基础检查通过）（verified=False）
+exit=0
+```
+
+```bash
+$ uv run devagent capabilities --results evals/results/20261201-124321-recomputed.json
+| 沙箱后端 `local`（声明无隔离） | 不提供隔离（基础检查通过） | config/sandbox-verified.json | `4bc2e2d` |
+| 沙箱后端 `seatbelt`（...） | 已实现未验证 | config/sandbox-verified.json | `-` |
+```
+
+```bash
+$ uv run pytest -q
+432 passed, 4 skipped
+$ uv run pytest -q --cov=devagent --cov-report=term | tail -1
+TOTAL 6443 1173 1650 300 79%
+$ uv run ruff check src scripts tests && uv run mypy src
+All checks passed! / Success: no issues found in 76 source files
+```
+
+**口径（写进报告，不再手写推导）**
+
+- 单次通过率 = 通过次数 / 实际执行次数（不含跳过）
+- 稳定任务率 = 全部重复都通过的任务数 / 实际执行任务数
+- 加权得分 = Σ{w_i : 状态=通过} / Σ{w_i : 状态≠跳过}，权重取任务文件 `weight`（默认 1.0，未改动）
+
+**偏差清单**
+
+1. 能力表增加了第四种状态"不提供隔离（基础检查通过）"给 local。提示词只要求三种状态，
+   但把 local 归入"已实现未验证"会误导读者以为它本该隔离——宁可多一个状态，也不写错。
+2. 能力表里"浏览器验证 / Web UI / 远程沙箱 / 外部基准"是人工判定项，标了"（人工核对）"
+   与核对日期；其余行由数据生成。
+3. `--repeat` 在旧结果文件里没有字段，报告头部按 attempts 数量推断（M7.2 显示 3 次，
+   与其真实配置一致）；新运行直接读字段。
+
+**阻塞项与解除条件**
+
+- seatbelt：本机 agent 进程内 `sandbox_apply` 返回 exit 71。用户在 Terminal.app 中执行
+  最小命令成功（`hi`），**推断**为外层沙箱嵌套。解除条件：在未被外层沙箱包裹的终端里跑
+  `scripts/terminal_selfcheck.sh`（M8.1 提供）。
+
+**状态变化**
+
+| 能力 | M7 末 | M8.0 后 |
+|---|---|---|
+| local 后端 | 已验证 | 未隔离（基础检查通过） |
+| seatbelt 后端 | 不可用（exit 71） | 已实现未验证（疑似嵌套，待 Terminal 复核） |
 
 ---
 

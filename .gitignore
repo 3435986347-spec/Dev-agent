@@ -7,7 +7,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-reports/
+reports/*
+!reports/ACCEPTANCE.md
 dist/
 build/
 *.egg-info/

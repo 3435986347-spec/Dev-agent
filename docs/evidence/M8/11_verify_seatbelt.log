@@ -1,0 +1,5 @@
+# 2026-12-02 10:47:21 | commit: 4bc2e2d
+# M8.0 seatbelt：确认本机（agent 进程内）仍然 exit 71，按 blocked 记录，不伪造
+$ python scripts/verify_sandbox.py --backend seatbelt
+后端 seatbelt 无法启动：SandboxError: seatbelt 后端不可用：srt 退出码 71: sandbox-exec: sandbox_apply: Operation not permitted
+exit=2

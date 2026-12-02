@@ -129,8 +129,8 @@ dry-run 的报告会明确标注「构建与测试未真实执行」，DoD 显�
 
 | 后端 | 能力 | 定位 | 本机状态 |
 |---|---|---|---|
-| `local` | 路径收敛、env 白名单、临时 HOME、进程组超时 kill、**资源看门狗**、输出上限、命令/网络策略 | **防手滑**，不防恶意代码 | 已验证（6 项通过 / 6 项不适用） |
-| `seatbelt` | 基于 macOS `sandbox-exec`（复用 Anthropic `sandbox-runtime`）：家目录默认拒绝读、只允许写工作区与临时目录、网络默认断网 + 域名白名单 | **系统级限制**，但共享内核 | **不可用**：本机 `sandbox_apply` 被系统拒绝（exit 71） |
+| `local` | 路径收敛、env 白名单、临时 HOME、进程组超时 kill、**资源看门狗**、输出上限、命令/网络策略 | **防手滑**，不防恶意代码 | **未隔离（基础检查通过）**：6 项通过 / 6 项不适用，`verified=false` |
+| `seatbelt` | 基于 macOS `sandbox-exec`（复用 Anthropic `sandbox-runtime`）：家目录默认拒绝读、只允许写工作区与临时目录、网络默认断网 + 域名白名单 | **系统级限制**，但共享内核 | **已实现未验证**：agent 进程内 `sandbox_apply` 返回 exit 71（疑似外层沙箱嵌套）；Terminal.app 中最小命令已通过，待跑 `scripts/terminal_selfcheck.sh` |
 | `docker` | 容器隔离、只读 rootfs、默认 `--network none`、内存/CPU/pids 上限 | **防恶意** | 不可用：本机不能安装容器运行时 |
 
 后端选择：默认取**已验证的最强后端**；只有 `local` 可用时必须显式 `DEVAGENT_ALLOW_LOCAL=1`
@@ -142,7 +142,15 @@ uv run python scripts/verify_sandbox.py --backend local   # 跑统一验证套�
 ```
 
 `verified` 只能由验证脚本在真实检查通过后写入 `config/sandbox-verified.json`（带时间与 commit），
-代码里没有手工置真的入口。
+代码里没有手工置真的入口。**`verified` 的语义是"声明的全部隔离能力都被检查覆盖"**：
+
+- 每个后端声明自己提供的隔离能力（文件读、文件写、网络、内存/进程）；
+- 一项能力由一组检查证明，**组内全部 pass 才算覆盖**；
+- `n/a` 是"没测"，不是"测过了"——`n/a` 不计入覆盖；
+- `local` 声明为**无隔离能力**，因此永远不可能是 `verified`，只显示"未隔离（基础检查通过）"。
+
+local 的闸门有两道：`_prepare_services` 与 `create_sandbox` 都会检查
+`DEVAGENT_ALLOW_LOCAL`；Web API 请求体里的 `allow_local` **不能**替代环境变量。
 
 交付前有两道机器可执行的硬闸门（不依赖人工看 diff）：
 
@@ -183,12 +191,49 @@ chmod 600 ~/.config/devagent/env
 默认策略见 [`policies/default.yaml`](policies/default.yaml)：递归删除、提权、强推、`curl | sh`、
 读 SSH/云凭据一律拒绝；外部网络默认 `ask`，非交互模式下等同拒绝。
 
+## 能力成熟度
+
+状态只有三种：**已验证**（有可复现输出 + 证据 + commit）、**已实现未验证**、
+**未实现**。能由数据判定的行（沙箱后端、语言配置、评测任务）由
+`devagent capabilities` 自动生成；人工核对项标了日期。
+
+<!-- capabilities:start -->
+| 能力 | 状态 | 证据 | 最后核对 commit |
+|---|---|---|---|
+| 沙箱后端 `seatbelt`（文件读隔离、文件写隔离、网络隔离、内存/进程限制） | 已实现未验证 | config/sandbox-verified.json | `-` |
+| 沙箱后端 `docker`（文件读隔离、文件写隔离、网络隔离、内存/进程限制） | 已实现未验证 | src/devagent/sandbox/docker.py；无验证记录 | `-` |
+| 沙箱后端 `local`（声明无隔离） | 不提供隔离（基础检查通过） | config/sandbox-verified.json | `4bc2e2d` |
+| 语言配置 `c` | 已实现未验证 | languages/c.yaml；无通过任务 | `-` |
+| 语言配置 `cpp` | 已实现未验证 | languages/cpp.yaml；无通过任务 | `-` |
+| 语言配置 `csharp` | 已实现未验证 | languages/csharp.yaml；无通过任务 | `-` |
+| 语言配置 `go` | 已实现未验证 | languages/go.yaml；有任务但未通过（评测结果文件） | `-` |
+| 语言配置 `java` | 已验证 | languages/java.yaml；任务 `java-mvn-calc` 通过（评测结果文件） | `-` |
+| 语言配置 `javascript` | 已实现未验证 | languages/javascript.yaml；无通过任务 | `-` |
+| 语言配置 `python` | 已验证 | languages/python.yaml；任务 `bugfix-py-broken` 通过（评测结果文件） | `-` |
+| 语言配置 `rust` | 已实现未验证 | languages/rust.yaml；有任务但未通过（评测结果文件） | `-` |
+| 语言配置 `shell` | 已实现未验证 | languages/shell.yaml；无通过任务 | `-` |
+| 语言配置 `sql` | 已实现未验证 | languages/sql.yaml；无通过任务 | `-` |
+| 语言配置 `typescript` | 已验证 | languages/typescript.yaml；任务 `ts-lib-jsonfmt` 通过（评测结果文件） | `-` |
+| dev_server 启动验证（HTTP 健康检查 + 冒烟） | 已验证 | docs/evidence/M7/30_m73_devserver_browser.log | `a57fe07` |
+| 浏览器验证（Playwright 截图） | 已验证 | docs/evidence/M8/ui-run.png | `-` |
+| 自建评测任务（单次通过率 77%） | 已实现未验证 | 评测结果文件：5/10 任务全部重复通过 | `-` |
+| 对话式 Web UI（SSE 流式 + 提问应答）（人工核对） | 已验证 | docs/evidence/M8/ui-final.png | `4bc2e2d` |
+| 远程沙箱执行面（人工核对） | 未实现 | docs/design/remote-sandbox.md（仅设计） | `4bc2e2d` |
+| 外部基准（SWE-bench 等）（人工核对） | 未实现 | docs/design/external-bench.md（仅设计） | `4bc2e2d` |
+
+状态定义：**已验证** = 有可复现输出 + 证据文件 + commit；**已实现未验证** = 代码在但未通过完整验证；**未实现** = 只有设计。人工核对项标注于 2026-12-02。
+<!-- capabilities:end -->
+
 ## 已知环境约束
 
 - 本机**不能安装容器运行时**；`docker.py` 实现完整但状态固定为 blocked。
-- **`sandbox-exec` 在本机不可用**：`sandbox_apply` 返回 `Operation not permitted`（exit 71），
-  在干净环境与提权后都一样。`seatbelt.py` 已实现（复用 `srt`），但 `verified=False`，
-  解除条件是换一台允许 `sandbox_apply` 的机器并跑
+- **`sandbox-exec` 在 agent 进程内不可用**：`sandbox_apply` 返回 `Operation not permitted`
+  （exit 71）。同一台机器上，用户在 Terminal.app 里执行
+  `sandbox-exec -p '(version 1)(allow default)' /bin/echo hi` 得到 `hi`，
+  因此**推断**原因是"命令运行在已被外层沙箱包裹的环境里"（macOS 不允许沙箱嵌套）。
+  这是推断，不是定论；用 `scripts/terminal_selfcheck.sh` 可在未嵌套的终端里复核。
+  `seatbelt.py` 已实现（复用 `srt`），当前状态是**已实现未验证**（`verified=false`），
+  解除条件：**在未被外层沙箱包裹的终端（如 Terminal.app）中**运行
   `python scripts/verify_sandbox.py --backend seatbelt`。
 - LLM 走 DeepSeek（`deepseek-flash`，推理模型）。**成本未统计**：该模型不在价目表里，
   报告显示"未统计"而不是 `$0.00`。

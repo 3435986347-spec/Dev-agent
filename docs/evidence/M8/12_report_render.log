@@ -1,0 +1,5 @@
+# 2026-12-02 10:48:26 | commit: 4bc2e2d
+# M8.0 用 M7.2 repeat-3 结果重渲染报告（口径修正后），数字未改动
+$ python - <<'PY' ... write_report(EvalSummary.model_validate_json(evals/results/20261201-124321-recomputed.json))
+report: reports/ACCEPTANCE.md
+single_run_pass_rate 0.7667 stable 0.5 weighted 0.5
