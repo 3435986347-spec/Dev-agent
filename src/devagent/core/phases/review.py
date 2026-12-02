@@ -168,8 +168,8 @@ class ReviewPhase:
             return ""
         return (
             text
-            + "逐条核对上面的约束：任何一条被违反，报 `blocker`，"
-            "并在 issue 里写明约束 id。\n\n"
+            + "逐条核对上面的约束：**只有硬约束**被违反才报 `blocker`，"
+            "并在 issue 里写明约束 id；软约束违反报 `minor`。\n\n"
         )
 
     def _protected_status(self, state: RunState) -> str:

@@ -260,6 +260,8 @@ def classify(
         "timed out",
         "permission denied",
         "permissionerror",
+        "insufficient balance",
+        "http 402",
     )
     # 失败说明本身也可能带环境线索（黑盒验收的输出在 attempt.reason 里）
     blob = " ".join([attempt.reason or "", acceptance, " ".join(_tool_errors(events, limit=3))])

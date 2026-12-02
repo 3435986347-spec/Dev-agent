@@ -135,6 +135,19 @@ class PlanPhase:
                 progress=False,
             )
 
+        hard, soft = constraint_store.split_hard_soft(extracted)
+        if soft:
+            self.ctx.emit(
+                EventKind.DECISION,
+                state,
+                {
+                    "decision": "constraints_soft_dropped",
+                    "dropped": [item.id for item in soft],
+                    "reason": "来源不是需求/验收，只作提示，不进入硬约束清单",
+                },
+            )
+            extracted = hard
+
         # 只有"模型自己给了约束清单"时才强制覆盖检查；
         # 兜底抽取的清单没有 covers 信息，强查会让 mock/旧计划永远失败。
         conflict = (

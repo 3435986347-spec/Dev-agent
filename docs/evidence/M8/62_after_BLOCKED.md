@@ -45,3 +45,14 @@ uv run devagent evals run \
 阻断前有一个运行执行到了 `rollback_done`（`previous=1e0e497…` → `target=2b62dd5…`），
 说明"同签名 2 次失败即回滚"的代码路径在新评测里确实被触发了。
 但这只是机制被调用，**不能**说明通过率有变化。
+
+---
+
+## 第二次中断（2026-12-02 17:56）
+
+重跑后，前 17 分钟正常，17:56 起再次出现 `HTTP 402 Insufficient Balance`：
+25 次尝试在 clarify/design/implement 阶段被阻断。有效样本只剩 25 次（18 通过）。
+
+- 当前用同一个 key 直接请求仍返回 402（`http=402`，`insufficient_balance_error`）
+- 结论：这个 key 的余额/额度确实已耗尽，需要充值或换 key；不是代码问题
+- 修复后对比只能给出"初步信号"（59% → 72%，A1 归零），不能作为最终结论

@@ -148,3 +148,35 @@ def test_block_reads_artifact_and_lists_constraints() -> None:
     assert "约束清单" in text
     assert "C1" in text and "不要修改 tests/" in text
     assert "写至少一个可执行断言" in text
+
+
+def test_only_requirement_or_acceptance_constraints_are_hard() -> None:
+    hard = Constraint(id="C1", text="不要改 tests/", source="需求原文")
+    soft = Constraint(id="C2", text="只允许改 calc.py 与 README", source="不做")
+    assert hard.hard is True
+    assert soft.hard is False
+    from devagent.core.constraints import split_hard_soft
+
+    kept, dropped = split_hard_soft([hard, soft])
+    assert [item.id for item in kept] == ["C1"]
+    assert [item.id for item in dropped] == ["C2"]
+
+
+def test_block_marks_levels() -> None:
+    import json
+
+    from devagent.core.constraints import block
+
+    class _Ctx:
+        def read_artifact(self, name: str) -> str:
+            return json.dumps(
+                [
+                    {"id": "C1", "text": "不要改 tests/", "source": "需求原文"},
+                    {"id": "C2", "text": "只允许改两个文件", "source": "不做"},
+                ],
+                ensure_ascii=False,
+            )
+
+    text = block(_Ctx())  # type: ignore[arg-type]
+    assert "[硬约束]" in text and "[软约束]" in text
+    assert "只有硬约束" not in text  # 这句话在 review 的补充说明里，不在通用块

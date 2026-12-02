@@ -27,6 +27,9 @@ ARTIFACT_JSON = "constraints.json"
 ARTIFACT_MD = "constraints.md"
 
 # 需求里这些词出现，说明它是一条"约束"而不是"功能"
+# 只有这些来源算硬约束
+_HARD_SOURCES = ("需求", "验收")
+
 _CONSTRAINT_HINTS = (
     "不要",
     "不得",
@@ -47,6 +50,16 @@ class Constraint(BaseModel):
     id: str
     text: str
     source: str = ""
+
+    @property
+    def hard(self) -> bool:
+        """硬约束 = 来自原始需求或验收标准。
+
+        M8.3 实测：模型会把自己的"不做/假设/测试计划"也写成约束（例如"只允许改
+        calc.py 与 README"），然后 review 拿它当 blocker，连开 7 轮无法收敛。
+        这类软约束只能作为提示，不能阻断交付。
+        """
+        return any(word in self.source for word in _HARD_SOURCES)
 
 
 def render_md(constraints: list[Constraint]) -> str:
@@ -95,6 +108,14 @@ def fallback_from_spec(spec_md: str) -> list[Constraint]:
     return unique
 
 
+def split_hard_soft(
+    constraints: list[Constraint],
+) -> tuple[list[Constraint], list[Constraint]]:
+    hard = [item for item in constraints if item.hard]
+    soft = [item for item in constraints if not item.hard]
+    return hard, soft
+
+
 def validate(tasks: list[PlanTask], constraints: list[Constraint]) -> str | None:
     """检查约束是否被计划覆盖。返回错误信息或 None。"""
     if not constraints:
@@ -136,14 +157,17 @@ def block(ctx: RunContext, *, task_id: str | None = None) -> str:
     constraints = load(ctx)
     if not constraints:
         return ""
-    lines = ["## 约束清单（逐条核对，违反即 blocker）", ""]
+    lines = ["## 约束清单（硬约束违反即 blocker；软约束只提示）", ""]
     for item in constraints:
+        level = "硬约束" if item.hard else "软约束"
         lines.append(
-            f"- `{item.id}` {item.text}" + (f"（来源：{item.source}）" if item.source else "")
+            f"- `{item.id}` [{level}] {item.text}"
+            + (f"（来源：{item.source}）" if item.source else "")
         )
     lines.append("")
     lines.append(
-        "要求：为每条约束写至少一个可执行断言；做不到的在 notes 里说明原因，不要沉默跳过。"
+        "要求：为每条**硬约束**写至少一个可执行断言；做不到的在 notes 里说明原因，不要沉默跳过。"
+        "软约束（来自计划/假设）不阻断交付，只在报告里说明。"
     )
     lines.append("")
     return "\n".join(lines)
