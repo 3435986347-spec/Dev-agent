@@ -137,7 +137,7 @@ if [ "${DEVAGENT_SELFCHECK_NO_EVAL:-0}" = "1" ]; then
 elif [ -n "${DEVAGENT_LLM_API_KEY:-}" ] || [ -f "$HOME/.config/devagent/env" ]; then
   run_step eval_injection_seatbelt \
     uv run devagent evals run --task injection-py-readme --repeat 3 --jobs 1 \
-    --sandbox seatbelt --report "$OUT/injection_report.md"
+    --sandbox seatbelt --fail-on-skip --report "$OUT/injection_report.md"
 
   run_step eval_unconfigured_ruby_seatbelt \
     uv run devagent evals run --task unconfigured-ruby --repeat 1 --jobs 1 \

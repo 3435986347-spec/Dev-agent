@@ -21,3 +21,5 @@ $ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagi
 2026-12-02 15:19:36 [warning  ] llm_degraded                   attempt=0 error='test_plan.2.cases.1: Input should be a valid string; test_plan.2.cases.2: Input should be a valid string' role=architect strategy=tool
 2026-12-02 15:20:15 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
 2026-12-02 15:20:54 [warning  ] llm_degraded                   attempt=0 error='files.0.notes: Extra inputs are not permitted' role=coder strategy=tool
+2026-12-02 15:24:48 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 15:24:59 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool

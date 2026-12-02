@@ -697,6 +697,9 @@ def evals_run(
     no_experience: bool = typer.Option(
         False, "--no-experience", help="关闭经验库注入（A/B 实验用）"
     ),
+    fail_on_skip: bool = typer.Option(
+        False, "--fail-on-skip", help="有任务被跳过时返回非零（CI/自检脚本用）"
+    ),
 ) -> None:
     """跑评测任务，结果写 evals/results/ 并生成验收报告。"""
     from devagent.eval.report import write_report
@@ -763,6 +766,9 @@ def evals_run(
 
     path = write_report(summary, report)
     console.print(f"报告：{path}")
+    if fail_on_skip and summary.skip_count:
+        console.print(f"[red]{summary.skip_count} 个任务被跳过：skip 不是通过[/red]")
+        raise typer.Exit(code=3)
     raise typer.Exit(code=0 if summary.fail_count == 0 else 2)
 
 
