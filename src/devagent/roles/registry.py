@@ -65,7 +65,7 @@ ROLES: dict[str, RoleSpec] = {
     ),
     "planner": RoleSpec(
         name="planner",
-        prompt_file="architect.md",  # 规划与设计共用同一份"结构思维"提示
+        prompt_file="planner.md",  # 规划需要额外的"约束抽取"规则
         temperature=0.2,
         schema=PlanDoc,
         allowed_tools=READ_ONLY_TOOLS,

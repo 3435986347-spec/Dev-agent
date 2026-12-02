@@ -19,10 +19,22 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+
+# uv / macOS 的环境警告：与断言无关，混在失败信息里会误导排障（M8.3）
+_NOISE = re.compile(
+    r"(warning: `--no-sync` has no effect|does not match the project environment path|"
+    r"sysmond request failed)",
+    re.IGNORECASE,
+)
+
+
+def strip_noise(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not _NOISE.search(line))
 
 
 def workspace_from_argv() -> Path:
@@ -45,7 +57,7 @@ def run(
     child_env = dict(os.environ if env is None else env)
     child_env.pop("VIRTUAL_ENV", None)
     child_env.pop("PYTHONHOME", None)
-    return subprocess.run(
+    proc = subprocess.run(
         cmd,
         shell=shell,
         cwd=str(workspace),
@@ -55,6 +67,9 @@ def run(
         env=child_env,
         check=False,
     )
+    proc.stdout = strip_noise(proc.stdout or "")
+    proc.stderr = strip_noise(proc.stderr or "")
+    return proc
 
 
 def expect(condition: bool, message: str) -> None:

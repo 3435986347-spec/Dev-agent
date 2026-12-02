@@ -159,6 +159,12 @@ def file_excerpts(ctx: RunContext, paths: list[str], per_file: int = 2500) -> st
     return "\n\n".join(chunks) if chunks else "（这些文件还不存在）"
 
 
+def _strategy_block(state: RunState) -> str:
+    if not state.strategy_note:
+        return ""
+    return f"\n## 策略提示（上一轮回滚的原因）\n\n{state.strategy_note}\n"
+
+
 def state_brief(state: RunState) -> str:
     done = [t.id for t in state.plan if t.status == "done"]
     pending = [t.id for t in state.pending_tasks()]
@@ -168,6 +174,7 @@ def state_brief(state: RunState) -> str:
         f"- 待办任务：{pending or '无'}\n"
         f"- 修复轮次：{state.fix_round}/{state.budget.max_fix_rounds}\n"
         f"- 预算用量：{state.usage.total_tokens} tokens / ${state.usage.cost_usd:.4f}\n"
+        + _strategy_block(state)
     )
 
 

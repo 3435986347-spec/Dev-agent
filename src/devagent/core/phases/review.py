@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from devagent.core import constraints as constraint_store
 from devagent.core.context import RunContext
 from devagent.core.phases.common import file_excerpts, repo_map_for, state_brief
 from devagent.core.tasks import hash_protected
@@ -33,6 +34,7 @@ class ReviewPhase:
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
             f"## 验证结果\n\n{self.ctx.read_artifact('verify.json')}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
+            f"{self._constraint_block()}"
             f"## 仓库地图\n\n{repo_map_for(self.ctx)}\n\n"
             f"{self._protected_status(state)}"
             "## 本次改动（相对任务初始状态）\n\n"
@@ -159,6 +161,16 @@ class ReviewPhase:
         for task in state.plan:
             planned.extend(path for path in task.files if path not in planned)
         return planned[:6]
+
+    def _constraint_block(self) -> str:
+        text = constraint_store.block(self.ctx)
+        if not text:
+            return ""
+        return (
+            text
+            + "逐条核对上面的约束：任何一条被违反，报 `blocker`，"
+            "并在 issue 里写明约束 id。\n\n"
+        )
 
     def _protected_status(self, state: RunState) -> str:
         """把"预置文件有没有被改"这件事由系统算好告诉审查器。

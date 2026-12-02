@@ -141,6 +141,7 @@ class VerifyPhase:
         commit = await current_commit(self.ctx)
         if commit:
             state.green_commit = commit
+            state.strategy_note = None  # 绿了就不再需要"换思路"的提示
             self.ctx.emit(
                 EventKind.DECISION, state, {"decision": "green_point", "commit": commit}
             )

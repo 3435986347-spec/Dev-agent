@@ -75,7 +75,7 @@ def test_loop_detector_window_expires() -> None:
 
 @pytest.mark.parametrize(
     ("count", "action"),
-    [(1, "retry_with_hint"), (2, "switch_tool"), (3, "narrow_scope"), (4, "rollback"),
+    [(1, "retry_with_hint"), (2, "rollback"), (3, "narrow_scope"), (4, "rollback"),
      (5, "rollback"), (6, "ask_human")],
 )
 def test_strategy_escalation(count: int, action: str) -> None:

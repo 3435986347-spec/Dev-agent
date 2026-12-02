@@ -312,3 +312,17 @@ def test_run_acceptance_persists_detail(tmp_path: Path) -> None:
     text = detail.read_text(encoding="utf-8")
     assert text.startswith("exit=")
     assert "stdout" in text and "stderr" in text
+
+
+def test_testrunner_summary_shows_assertion_and_strips_noise() -> None:
+    from devagent.tools.testrunner import TestRun, strip_noise
+
+    noisy = (
+        "warning: `--no-sync` has no effect when used outside of a project\n"
+        "FAILED tests/test_calc.py::test_sum_range_single - AssertionError: assert 0 == 3\n"
+        "1 failed in 0.1s\n"
+    )
+    failures = TestRun._parse_failures("test", 1, noisy, "")
+    assert failures and failures[0]["name"].endswith("test_sum_range_single")
+    assert "no such" not in strip_noise(noisy).lower()
+    assert "--no-sync" not in strip_noise(noisy)

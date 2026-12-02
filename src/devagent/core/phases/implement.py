@@ -60,6 +60,7 @@ class ImplementPhase:
             f"## 规格\n\n{self.ctx.read_artifact('spec.md')}\n\n"
             f"## 设计\n\n{self.ctx.read_artifact('design.md')}\n\n"
             f"## 任务状态\n\n{state_brief(state)}\n\n"
+            f"{self._constraint_block(state, task)}"
             f"{self._review_block()}"
             f"## 相关文件现状\n\n{file_excerpts(self.ctx, task.files)}\n\n"
             f"{language_pitfalls(self.ctx)}"
@@ -127,6 +128,17 @@ class ImplementPhase:
                 reason=f"还有 {len(pending)} 个任务未完成: {[t.id for t in pending]}",
             )
         return GuardResult(ok=True)
+
+    def _constraint_block(self, state, task) -> str:  # type: ignore[no-untyped-def]
+        from devagent.core import constraints as constraint_store
+
+        text = constraint_store.block(self.ctx, task_id=task.id)
+        if not text:
+            return ""
+        mine = constraint_store.owned_by(state.plan, task.id)
+        if mine:
+            text += f"本任务负责的约束：{', '.join(mine)}\n\n"
+        return text
 
     def _review_block(self) -> str:
         """把上一轮审查的 blocker 摆到 coder 面前。

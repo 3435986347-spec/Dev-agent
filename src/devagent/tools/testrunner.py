@@ -30,13 +30,18 @@ _FAILURE_LINE = re.compile(
     r"\[ERROR\]|Traceback \(most recent call last\)|expected .* (?:to be|but got))",
     re.IGNORECASE,
 )
-# 各测试框架的"真正的失败行"长相不同：pytest 用 E 行，go 用 --- FAIL，
-# vitest/jest 用 FAIL + AssertionError，maven 用 [ERROR]。
-_FAILURE_LINE = re.compile(
-    r"(AssertionError|^FAIL\b|^\s*FAIL\s|^-{2,}\s*FAIL|--- FAIL|^E\s|error TS\d+|"
-    r"\[ERROR\]|Traceback \(most recent call last\)|expected .* (?:to be|but got))",
+
+# 与代码无关的环境噪声：混进失败摘要会把"assert 0 == 3"淹掉（M8.3 实测）
+_NOISE = re.compile(
+    r"(warning: `--no-sync` has no effect|does not match the project environment path|"
+    r"sysmond request failed|VIRTUAL_ENV=)",
     re.IGNORECASE,
 )
+
+
+def strip_noise(text: str) -> str:
+    """去掉 uv/macOS 的环境警告行。只影响可读性，不改变退出码与判定。"""
+    return "\n".join(line for line in text.splitlines() if not _NOISE.search(line))
 
 
 class TestRunArgs(BaseModel):
@@ -109,8 +114,13 @@ class TestRun(BaseTool):
                 detail = (first.get("message") or "").splitlines()
                 summary = f"{args.suite} 失败（退出码 {result.exit_code}）：{detail[0][:160]}"
             else:
-                names = ", ".join(item["name"] for item in failures[:3])
-                summary = f"{args.suite} 失败（退出码 {result.exit_code}）：{names}"
+                names = ", ".join(item["name"] for item in failures[:2])
+                more = f"（另有 {len(failures) - 2} 个）" if len(failures) > 2 else ""
+                message = (failures[0].get("message") or "").strip().splitlines()
+                hint = f"；{message[0][:120]}" if message else ""
+                summary = (
+                    f"{args.suite} 失败（退出码 {result.exit_code}）：{names}{more}{hint}"
+                )
 
         return ToolResult(
             ok=ok,
@@ -161,7 +171,7 @@ class TestRun(BaseTool):
     ) -> list[dict[str, str]]:
         if exit_code == 0:
             return []
-        text = f"{stderr}\n{stdout}"
+        text = strip_noise(f"{stderr}\n{stdout}")
         found: dict[str, str] = {}
         for raw_line in text.splitlines():
             line = raw_line.strip()

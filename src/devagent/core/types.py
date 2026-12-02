@@ -116,6 +116,8 @@ class PlanTask(BaseModel):
     files: list[str] = Field(default_factory=list)
     acceptance: str
     deps: list[str] = Field(default_factory=list)
+    # 本任务负责满足的约束 id（来自 plan 阶段的约束清单）
+    covers: list[str] = Field(default_factory=list)
     status: Literal["pending", "in_progress", "done", "failed"] = "pending"
 
 
@@ -266,6 +268,8 @@ class RunState(BaseModel):
     updated_at: datetime = Field(default_factory=utcnow)
     finished_at: datetime | None = None
     last_error: str | None = None
+    # 回滚后给下一轮实现的策略提示（"上次方向错了，换思路"）
+    strategy_note: str | None = None
     notes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="before")

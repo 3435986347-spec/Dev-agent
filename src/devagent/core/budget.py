@@ -142,9 +142,9 @@ class StrategyEscalator:
     """同一错误重复出现时的动作阶梯。顺序是刻意的：先低成本，后高成本。
 
     0-1 次：换提示词再试（可能只是模型没看清）
-    2 次  ：换工具路径（fs_edit 失败就换 fs_apply_diff）
+    2 次  ：**回滚到绿点并换策略**（M8.3：同一签名连续 2 次失败，说明方向错了）
     3 次  ：缩小范围（拆任务）
-    4-5 次：回滚重来（git reset 到上一个绿点）
+    4-5 次：再次回滚（换策略后仍失败）
     >=6 次：向人求助（不再消耗预算）
     """
 
@@ -160,7 +160,7 @@ class StrategyEscalator:
         if count <= 1:
             return self.ACTIONS[0]
         if count == 2:
-            return self.ACTIONS[1]
+            return "rollback"
         if count == 3:
             return self.ACTIONS[2]
         if count <= 5:

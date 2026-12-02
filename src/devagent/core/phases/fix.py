@@ -71,7 +71,6 @@ class FixPhase:
             )
 
         if action == "rollback":
-            state.fix_round += 1
             step = self.ctx.begin_step(state)
             result = await rollback_to_green(self.ctx, state)
             self.ctx.emit(
@@ -88,17 +87,30 @@ class FixPhase:
                 },
             )
             if not result.ok:
-                return PhaseOutcome(
-                    next_phase=Phase.FIX,
-                    summary=f"回滚失败：{result.summary}",
-                    progress=False,
+                # 回滚不可用（没有 git、已经在绿点…）不能把流程卡死：
+                # 退化成普通修复，并在策略提示里写明"回滚没成功"。
+                self.ctx.emit(
+                    EventKind.ERROR,
+                    state,
+                    {"where": "fix", "error": f"回滚失败，退化为普通修复：{result.summary}"},
                 )
-            state.last_fix = None
-            return PhaseOutcome(
-                next_phase=Phase.IMPLEMENT,
-                summary=result.summary,
-                progress=True,
-            )
+                state.strategy_note = (
+                    f"本想回滚（签名出现 {count} 次）但失败：{result.summary}。"
+                    "这次必须换实现思路，不要重复上一版结构。"
+                )
+            else:
+                state.fix_round += 1
+                state.last_fix = None
+                state.strategy_note = (
+                    f"同一失败签名已出现 {count} 次（{primary.signature[:80]}），"
+                    f"已回滚到 {result.target or '基线'}。这次必须换实现思路："
+                    "先用最小复现确认失败点，再改实现；不要重复上一版的结构。"
+                )
+                return PhaseOutcome(
+                    next_phase=Phase.IMPLEMENT,
+                    summary=result.summary,
+                    progress=True,
+                )
 
         state.fix_round += 1
         step = self.ctx.begin_step(state)

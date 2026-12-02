@@ -88,6 +88,12 @@ class DesignDoc(Strict):
 # --------------------------------------------------------------------------- #
 # 规划
 # --------------------------------------------------------------------------- #
+class ConstraintSpec(Strict):
+    id: str = Field(description="C1、C2…，全计划唯一")
+    text: str = Field(description="一条可判定的约束，尽量引用需求原文")
+    source: str = Field(default="", description="来自需求/验收/系统约定的哪一句")
+
+
 class PlanTaskSpec(Strict):
     id: str = Field(description="短 id，如 T1")
     title: str
@@ -95,9 +101,16 @@ class PlanTaskSpec(Strict):
     files: list[str] = Field(min_length=1)
     acceptance: str = Field(description="可执行的验收命令或断言")
     deps: list[str] = Field(default_factory=list)
+    covers: list[str] = Field(
+        default_factory=list, description="本任务负责满足哪些约束 id（C1…）"
+    )
 
 
 class PlanDoc(Strict):
+    constraints: list[ConstraintSpec] = Field(
+        default_factory=list,
+        description="从需求逐条抽取的约束（不得改变既有签名/输出格式/不得改某些文件…）",
+    )
     tasks: list[PlanTaskSpec] = Field(min_length=3)
 
 
