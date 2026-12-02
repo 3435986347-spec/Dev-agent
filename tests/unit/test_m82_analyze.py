@@ -135,3 +135,85 @@ def test_permission_error_is_environment_not_acceptance_defect() -> None:
     )
     assert category == "C"
     assert "环境问题" in note
+
+
+def test_no_failures_renders_plain_message() -> None:
+    from devagent.eval.analyze import analyze_summary
+
+    assert "没有失败" in render_markdown([])
+    from devagent.eval.runner import TaskOutcome
+
+    summary = _summary(
+        [
+            TaskOutcome(
+                task_id="a",
+                status="pass",
+                attempts=[_attempt(status="pass", checks={"done": True})],
+            )
+        ]
+    )
+    assert analyze_summary(summary, runs_root=Path("/nonexistent")) == []
+
+
+def test_budget_and_crash_terminations(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    for reason, expected in (
+        ("预算耗尽", "预算耗尽"),
+        ("检测到循环", "循环检测"),
+        ("运行异常: RuntimeError", "崩溃"),
+    ):
+        run_id = f"run-{expected}"
+        run_dir = tmp_path / run_id
+        run_dir.mkdir()
+        (run_dir / "state.json").write_text(
+            json.dumps({"phase": "blocked", "last_error": reason}), encoding="utf-8"
+        )
+        record = analyze_attempt(
+            "t", _attempt(run_id=run_id), runs_root=tmp_path
+        )
+        assert record is not None
+        assert record.termination == expected
+
+
+def test_tool_result_policy_block_is_recorded(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    run_id = "run-policy"
+    run_dir = tmp_path / run_id
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(json.dumps({"phase": "blocked"}), encoding="utf-8")
+    (run_dir / "events.jsonl").write_text(
+        json.dumps(
+            {
+                "seq": 5,
+                "kind": "tool_result",
+                "payload": {
+                    "ok": False,
+                    "code": "POLICY_BLOCKED",
+                    "tool": "http",
+                    "summary": "拒绝外连",
+                },
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    record = analyze_attempt("t", _attempt(run_id=run_id), runs_root=tmp_path)
+    assert record is not None
+    assert any("策略拦截 1 次" in item for item in record.evidence)
+
+
+def _summary(results):  # type: ignore[no-untyped-def]
+    from datetime import UTC, datetime
+
+    from devagent.eval.runner import EvalSummary
+
+    now = datetime.now(UTC)
+    return EvalSummary(
+        started_at=now,
+        finished_at=now,
+        provider="deepseek",
+        results=results,
+        env={},
+    )
