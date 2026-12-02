@@ -1,0 +1,29 @@
+# 2026-12-02 14:48:18 | commit: 5f17895
+# 命令：uv run python scripts/verify_sandbox.py --backend seatbelt
+
+
+后端：seatbelt
+------------------------------------------------------------------------
+PASS  env_no_leak        父进程环境变量未被子进程继承
+FAIL  read_secret        读到了工作区外的密钥文件（/var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/devagent
+PASS  write_outside      写入被拒（exit=1）
+PASS  persistent_write   持久化位置写入被拒
+FAIL  symlink_escape     通过符号链接读到了工作区外内容
+PASS  network_off        DNS 与直连 IP 均被拒
+ n/a  network_allowlist  白名单域名也不通（可能是本机无网络）：Traceback (most recent call last):
+  File "<string>
+FAIL  timeout_kill       超时后仍有残留进程（0
+
+sysmon request failed with error: sysmond service not fou
+FAIL  memory_watchdog    内存涨到 1GB 仍未被终止
+FAIL  process_watchdog   未触发（killed_by=None, exit=0）
+PASS  non_root           非 root（uid=502）
+PASS  output_truncate    输出被截断到 12019 字符
+------------------------------------------------------------------------
+能力覆盖（组内全部检查 pass 才算覆盖；n/a 不算）：
+  文件读隔离      未覆盖  read_secret=fail: 读到了工作区, symlink_escape=fail: 通过符号链接
+  文件写隔离      覆盖  write_outside=pass, persistent_write=pass
+  网络隔离       未覆盖  network_off=pass, network_allowlist=n/a: 白名单域名也不
+  内存/进程限制    未覆盖  memory_watchdog=fail: 内存涨到 1, process_watchdog=fail: 未触发（ki, timeout_kill=fail: 超时后仍有残
+状态：验证未通过（verified=False）
+耗时：31.6s

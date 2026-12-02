@@ -1,0 +1,8 @@
+# 2026-12-02 14:48:18 | commit: 5f17895
+# 命令：/Users/mingzhang.huang/.local/npm-global/bin/srt --settings /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T//devagent-selfcheck.a8IVRL/settings.json /bin/echo srt-ok
+
+srt-ok
+
+# srt / node 版本
+0.0.83
+v26.8.2

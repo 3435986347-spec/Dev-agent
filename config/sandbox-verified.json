@@ -1,6 +1,6 @@
 {
   "note": "此文件由 scripts/verify_sandbox.py 自动写入，请勿手工编辑",
-  "updated_at": "2026-12-02T02:58:33+00:00",
+  "updated_at": "2026-12-02T06:48:51+00:00",
   "backends": {
     "local": {
       "verified": false,
@@ -38,20 +38,38 @@
       "verified": false,
       "verified_at": null,
       "verified_commit": null,
-      "checked_at": null,
-      "checked_commit": null,
-      "checks": {},
-      "detail": "无法启动：SandboxError: seatbelt 后端不可用：疑似运行在外层沙箱内，无法在此处创建沙箱（推断依据：最小 sandbox-exec 以退出码 71 失败；同一命令在 Terminal.app 中可成功）",
+      "checked_at": "2026-12-02T06:48:51+00:00",
+      "checked_commit": "5f17895",
+      "checks": {
+        "env_no_leak": "pass",
+        "read_secret": "fail: 读到了工作区外的密钥文件（/var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/devagent-verify-ecv72izy/outside/secret.txt）",
+        "write_outside": "pass",
+        "persistent_write": "pass",
+        "symlink_escape": "fail: 通过符号链接读到了工作区外内容",
+        "network_off": "pass",
+        "network_allowlist": "n/a: 白名单域名也不通（可能是本机无网络）：Traceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n  File \"/Library/Developer",
+        "timeout_kill": "fail: 超时后仍有残留进程（0\n\nsysmon request failed with error: sysmond service not found\npgrep: Cannot get process list）",
+        "memory_watchdog": "fail: 内存涨到 1GB 仍未被终止",
+        "process_watchdog": "fail: 未触发（killed_by=None, exit=0）",
+        "non_root": "pass",
+        "output_truncate": "pass"
+      },
+      "detail": "未通过：read_secret, symlink_escape, timeout_kill, memory_watchdog, process_watchdog",
       "declared": [
         "file_read",
         "file_write",
         "network",
         "resource"
       ],
-      "covered": [],
+      "covered": [
+        "file_write"
+      ],
       "baseline_ok": false,
-      "state": "unverified",
-      "limitations": []
+      "state": "failed",
+      "limitations": [
+        "与宿主共享内核，不是容器/虚拟机级隔离",
+        "macOS 无 cgroup：内存与进程数是看门狗式限制，不是硬上限"
+      ]
     }
   }
 }

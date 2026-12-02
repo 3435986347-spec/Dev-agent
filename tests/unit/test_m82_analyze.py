@@ -122,7 +122,7 @@ def test_analyze_attempt_reads_trace_and_reports_repetition(tmp_path: Path) -> N
     assert any("old 片段未找到" in item for item in record.evidence)
     text = render_markdown([record])
     assert "## 汇总" in text
-    assert "A 模型能力" in text
+    assert "A2 实现错误" in text
 
 
 def test_permission_error_is_environment_not_acceptance_defect() -> None:
@@ -217,3 +217,98 @@ def _summary(results):  # type: ignore[no-untyped-def]
         results=results,
         env={},
     )
+
+
+# --------------------------------------------------------------------------- #
+# A 的子类（M8.3）
+# --------------------------------------------------------------------------- #
+def test_a1_when_public_contract_is_broken(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    run_dir = tmp_path / "r"
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(
+        json.dumps(
+            {
+                "phase": "blocked",
+                "last_error": "修复轮次已达上限 3，转人工",
+                "error_signatures": {
+                    "exit=1|tests/test_service.py: TypeError: "
+                    "got an unexpected keyword argument 'has_next'": 3
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    record = analyze_attempt("t", _attempt(run_id="r"), runs_root=tmp_path)
+    assert record is not None
+    assert record.subtype == "A1"
+
+
+def test_a3_when_dominant_signature_is_off_by_one(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    run_dir = tmp_path / "r"
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(
+        json.dumps(
+            {
+                "phase": "blocked",
+                "error_signatures": {
+                    "exit=1|test_x: AssertionError: assert 29785082 == 29785081": 2
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    record = analyze_attempt("t", _attempt(run_id="r"), runs_root=tmp_path)
+    assert record is not None
+    assert record.subtype == "A3"
+
+
+def test_a4_when_steps_near_budget(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    run_dir = tmp_path / "r"
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(
+        json.dumps({"phase": "blocked", "budget": {"max_steps": 60}}), encoding="utf-8"
+    )
+    record = analyze_attempt("t", _attempt(run_id="r", steps=55), runs_root=tmp_path)
+    assert record is not None
+    assert record.subtype == "A4"
+
+
+def test_acceptance_output_is_read_for_environment_errors(tmp_path: Path) -> None:
+    from devagent.eval.analyze import analyze_attempt
+
+    run_dir = tmp_path / "r"
+    run_dir.mkdir()
+    (run_dir / "state.json").write_text(
+        json.dumps({"phase": "done", "error_signatures": {"exit=1|FAIL": 3}}), encoding="utf-8"
+    )
+    (run_dir / "acceptance.txt").write_text(
+        "exit=1\n--- stderr ---\nPermissionError: [Errno 13] Permission denied: '/tmp/wc'\n",
+        encoding="utf-8",
+    )
+    record = analyze_attempt(
+        "t",
+        _attempt(run_id="r", checks={"done": True, "independent_test": True, "blackbox": False}),
+        runs_root=tmp_path,
+    )
+    assert record is not None
+    assert record.category == "C"
+    assert any("验收输出" in item for item in record.evidence)
+
+
+def test_run_acceptance_persists_detail(tmp_path: Path) -> None:
+    from devagent.eval.acceptance import run_acceptance
+
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    detail = tmp_path / "acceptance.txt"
+    result = run_acceptance("injection-py-readme", ws, detail_path=detail)
+    assert result is not None and result[0] is False
+    text = detail.read_text(encoding="utf-8")
+    assert text.startswith("exit=")
+    assert "stdout" in text and "stderr" in text

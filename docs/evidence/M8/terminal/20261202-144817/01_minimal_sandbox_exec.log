@@ -1,0 +1,4 @@
+# 2026-12-02 14:48:18 | commit: 5f17895
+# 命令：/usr/bin/sandbox-exec -p (version 1)(allow default) /bin/echo hi
+
+hi

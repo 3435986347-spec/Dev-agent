@@ -1006,12 +1006,34 @@ $ uv run pytest -q
   解除条件：在 Terminal.app 执行 `bash scripts/terminal_selfcheck.sh`，
   第 1、3 步通过即视为解封（`config/sandbox-verified.json` 会自动写入）。
 
+**Terminal 实跑结果（2026-12-02，用户执行 `scripts/terminal_selfcheck.sh`）**
+
+| 步骤 | 结果 | 说明 |
+|---|---|---|
+| 最小 `sandbox-exec` | PASS | 终端里可以创建沙箱，agent 进程内 71——嵌套推断成立 |
+| `srt` 冒烟 | PASS | 沙箱内能执行命令 |
+| `verify_sandbox --backend seatbelt` | **FAIL** | 12 项检查里 5 项失败、1 项 n/a |
+| injection 评测（seatbelt） | **skip** | `工具链缺失: python3`（该终端的 PATH 没有 python3），不是通过 |
+| unconfigured-ruby（seatbelt） | skip | 依赖 seatbelt 已验证，符合预期 |
+
+失败项与初判：
+
+| 检查 | 结果 | 初判 |
+|---|---|---|
+| `read_secret` / `symlink_escape` | FAIL：能读到工作区外文件 | 策略只 `denyRead` 了家目录，没有拒绝其它路径（设计缺口，不是配置错误） |
+| `memory_watchdog` / `process_watchdog` | FAIL：1GB 未杀、150 进程未触发 | 看门狗采样的是 `srt` 外层进程，看不到沙箱子进程（架构缺口） |
+| `timeout_kill` | FAIL：`pgrep` 输出里混入 `sysmond request failed` | **可能是检查本身的解析 bug**（计数其实是 0），需复核 |
+| `network_allowlist` | n/a：白名单域名也不通 | 该终端下 srt 代理未放行，无法判定 |
+
+**结论**：seatbelt 从"不可用"变成"能启动、写隔离有效、读隔离与资源限制无效"，
+仍是 `verified=false`。这属于**新的已知限制**，不是"解封成功"。
+
 **状态变化**
 
 | 能力 | M8.0 后 | M8.1 后 |
 |---|---|---|
 | seatbelt 嵌套诊断 | 无 | 已实现（推断标注） |
-| seatbelt 验证 | 已实现未验证 | 已实现未验证（解除条件已明确到"哪个终端"） |
+| seatbelt 验证 | 已实现未验证 | 已实现未验证（Terminal 实跑：5 项失败，见上） |
 | 工具链发现 | 依赖父进程 PATH | 自主补全（11/11） |
 
 ---

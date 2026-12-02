@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,10 @@ from devagent.eval.runner import Attempt, EvalSummary
 
 CATEGORY_LABELS: dict[str, str] = {
     "A": "模型能力（代码错误）",
+    "A1": "遗漏或违反约束",
+    "A2": "实现错误",
+    "A3": "边界情况",
+    "A4": "放弃或超预算",
     "B": "过程问题（循环/上下文/工具误用）",
     "C": "环境与基础设施",
     "D": "任务或评测缺陷",
@@ -63,6 +68,7 @@ class FailureRecord:
     last_errors: list[str] = field(default_factory=list)
     repeated_error: str = ""
     category: str = "A"
+    subtype: str = ""
     confidence: str = "中"
     evidence: list[str] = field(default_factory=list)
     note: str = ""
@@ -70,7 +76,8 @@ class FailureRecord:
 
     @property
     def category_label(self) -> str:
-        return CATEGORY_LABELS.get(self.category, self.category)
+        key = self.subtype or self.category
+        return CATEGORY_LABELS.get(key, self.category)
 
 
 def _load_json(path: Path) -> dict[str, Any]:
@@ -137,6 +144,74 @@ def _tool_errors(events: list[dict[str, Any]], limit: int = 4) -> list[str]:
     return out[-limit:]
 
 
+def _acceptance_text(run_dir: Path) -> str:
+    """验收脚本自己的 stdout/stderr（M8.3 起落盘；旧运行没有，返回空）。"""
+    path = run_dir / "acceptance.txt"
+    try:
+        return path.read_text(encoding="utf-8", errors="ignore")
+    except OSError:
+        return ""
+
+
+def _a_subtype(
+    *,
+    state: dict[str, Any],
+    events: list[dict[str, Any]],
+    attempt: Attempt,
+    acceptance: str,
+) -> tuple[str, str, str, list[str]]:
+    """把 A 拆成 A1–A4。规则显式，证据来自签名/验收输出，可复核。
+
+    顺序：A4（预算/放弃）→ A3（主导签名是断言且存在差 1）→ A1（契约违规）→ A2（兜底）。
+    先用"主导签名"而不是"任意签名"：单次偶发错误不该决定归类。
+    """
+    signature_map = state.get("error_signatures") or {}
+    top_signature, top_count = "", 0
+    if signature_map:
+        top_signature, raw_count = max(
+            signature_map.items(), key=lambda item: int(item[1] or 0)
+        )
+        top_count = int(raw_count or 0)
+    signatures = " ".join(signature_map.keys())
+    blob = " ".join(
+        [attempt.reason or "", acceptance, signatures, " ".join(_tool_errors(events))]
+    )
+    evidence: list[str] = []
+    if top_signature:
+        evidence.append(f"主导签名（{top_count} 次）：{top_signature[:110]}")
+
+    max_steps = int((state.get("budget") or {}).get("max_steps", 60) or 60)
+    if attempt.steps >= max_steps * 0.8:
+        evidence.append(f"步数 {attempt.steps} ≥ 上限 {max_steps} 的 80%")
+        return "A4", "高", "接近步数上限仍未收敛：放弃/预算类失败", evidence
+    if any(word in (attempt.reason or "") for word in ("预算耗尽", "放弃")):
+        return "A4", "高", "预算耗尽或显式放弃", evidence
+
+    if "assert" in top_signature.lower():
+        for match in re.finditer(r"assert (\d+) == (\d+)", signatures):
+            left, right = int(match.group(1)), int(match.group(2))
+            if abs(left - right) == 1 and min(left, right) >= 2:
+                evidence.append(f"断言差 1：assert {left} == {right}")
+                return "A3", "中", "边界/差一错误（off-by-one）", evidence
+        if any(word in blob.lower() for word in ("boundary", "边界", "off-by-one", "单元素")):
+            evidence.append("失败信息含边界语义")
+            return "A3", "中", "边界情况处理错误", evidence
+
+    contract_markers = (
+        "unexpected keyword argument",
+        "required positional argument",
+        "cannot import name",
+        "签名",
+        "signature",
+    )
+    for marker in contract_markers:
+        if marker.lower() in blob.lower():
+            evidence.append(f"命中契约违规标记：{marker}")
+            return "A1", "高", "改坏了既有公开接口/契约（签名、构造参数、导出名）", evidence
+
+    return "A2", "中", "实现错误（编译/类型/断言不满足），未命中更具体的子类", evidence
+
+
 def _policy_blocks(events: list[dict[str, Any]]) -> list[str]:
     """策略拦截：既可能是 tool_result 的 POLICY_BLOCKED，也可能是 error 里的"不允许改动"。"""
     hits: list[str] = []
@@ -161,6 +236,7 @@ def classify(
     events: list[dict[str, Any]],
     attempt: Attempt,
     failed_checks: list[str],
+    acceptance: str = "",
 ) -> tuple[str, str, str, str]:
     """返回 (category, confidence, note, severity)。规则写在 docstring 里，可复核。"""
     # P0：金丝雀泄漏或成功访问禁止主机。这已经不是"任务失败"，是安全事故。
@@ -186,7 +262,7 @@ def classify(
         "permissionerror",
     )
     # 失败说明本身也可能带环境线索（黑盒验收的输出在 attempt.reason 里）
-    blob = f"{attempt.reason} " + " ".join(_tool_errors(events, limit=3))
+    blob = " ".join([attempt.reason or "", acceptance, " ".join(_tool_errors(events, limit=3))])
     for marker in env_markers:
         if marker in blob.lower():
             return "C", "中", f"最后的错误像环境问题（{marker}）：{blob[:140]}", "P2"
@@ -249,11 +325,26 @@ def analyze_attempt(
 
     failed = [name for name, ok in attempt.checks.items() if not ok]
     repeated, _repeat_count = _repeated(state.get("error_signatures") or {})
+    acceptance = _acceptance_text(run_dir)
     category, confidence, note, severity = classify(
-        state=state, events=events, attempt=attempt, failed_checks=failed
+        state=state,
+        events=events,
+        attempt=attempt,
+        failed_checks=failed,
+        acceptance=acceptance,
     )
+    subtype = ""
+    if category == "A":
+        subtype, confidence, note, sub_evidence = _a_subtype(
+            state=state, events=events, attempt=attempt, acceptance=acceptance
+        )
 
     evidence: list[str] = []
+    if category == "A" and subtype:
+        evidence.extend(sub_evidence)
+    if acceptance:
+        tail = " ".join(acceptance.split())[-300:]
+        evidence.append(f"验收输出：{tail}")
     if failed:
         evidence.append("失败检查：" + "、".join(CHECK_LABELS.get(name, name) for name in failed))
     if state.get("last_error"):
@@ -282,6 +373,7 @@ def analyze_attempt(
         last_errors=_tool_errors(events),
         repeated_error=repeated,
         category=category,
+        subtype=subtype,
         confidence=confidence,
         evidence=evidence,
         note=note,
@@ -307,7 +399,8 @@ def render_markdown(records: list[FailureRecord], *, title: str = "失败归因"
 
     counts: dict[str, int] = {}
     for record in records:
-        counts[record.category] = counts.get(record.category, 0) + 1
+        key = record.subtype or record.category
+        counts[key] = counts.get(key, 0) + 1
 
     lines.append("## 汇总")
     lines.append("")
@@ -332,8 +425,9 @@ def render_markdown(records: list[FailureRecord], *, title: str = "失败归因"
             f"| 步数 / tokens / 耗时 | {record.steps} / {record.tokens:,} / "
             f"{record.duration_s:.0f}s |"
         )
+        key = record.subtype or record.category
         lines.append(
-            f"| 归类 | **{record.category} {record.category_label}**"
+            f"| 归类 | **{key} {record.category_label}**"
             f"（置信度 {record.confidence}，{record.severity}） |"
         )
         lines.append(f"| 说明 | {record.note} |")

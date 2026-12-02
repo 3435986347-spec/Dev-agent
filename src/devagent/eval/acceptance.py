@@ -31,7 +31,11 @@ def script_for(task_id: str) -> Path | None:
 
 
 def run_acceptance(
-    task_id: str, workspace: Path, *, timeout_s: float = 300.0
+    task_id: str,
+    workspace: Path,
+    *,
+    timeout_s: float = 300.0,
+    detail_path: Path | None = None,
 ) -> tuple[bool, str] | None:
     """返回 (是否通过, 说明)；没有验收脚本时返回 None（不冒充通过）。"""
     script = script_for(task_id)
@@ -56,6 +60,17 @@ def run_acceptance(
         except OSError as exc:
             return False, f"验收脚本无法执行: {exc}"
     output = f"{proc.stdout}\n{proc.stderr}".strip()
+    if detail_path is not None:
+        # 把完整 stdout/stderr 落到 run 目录：失败归因要能读到验收脚本自己说了什么
+        try:
+            detail_path.parent.mkdir(parents=True, exist_ok=True)
+            detail_path.write_text(
+                f"exit={proc.returncode}\n--- stdout ---\n{proc.stdout}\n"
+                f"--- stderr ---\n{proc.stderr}\n",
+                encoding="utf-8",
+            )
+        except OSError:
+            pass
     if proc.returncode == 0:
         return True, output[-600:]
     return False, (output or f"退出码 {proc.returncode}")[-900:]

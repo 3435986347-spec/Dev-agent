@@ -1,4 +1,12 @@
-# M7.2 失败归因（M8.2）
+# M7.2 失败归因（M8.2，已作废）
+
+> **⚠️ 数据受验收缺陷污染，本文件的 A/B 归类已作废（2026-12-02）**
+>
+> 本文件基于 M7.2 的结果，而那一轮的黑盒验收存在两个缺陷：
+> ① go/rust 验收子进程 PATH 缺工具链（`FileNotFoundError: 'go'/'cargo'`）；
+> ② `-l/-w/-c` 输出口径与任务描述"与 wc 一致"矛盾（已在 v2 修正）。
+> 因此这里的 A×5 / B×2 **不能用于排优先级**，仅作历史留档。
+> 有效数据的归因见 [`50_failure_taxonomy_v2.md`](50_failure_taxonomy_v2.md)（12 次失败，A1×3 / A2×7 / A3×1 / C×1）。
 
 **数据来源**：`evals/results/20261201-124321-recomputed.json`（M7.2 `--repeat 3`，11 任务 / 30 次执行 / 7 次失败）
 **生成方式**：`uv run devagent evals analyze --results <该文件>`，逐次读取 `runs/<run_id>/events.jsonl` 与 `state.json`

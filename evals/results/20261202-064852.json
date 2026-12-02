@@ -1,0 +1,126 @@
+{
+  "started_at": "2026-12-02T06:48:52.151910Z",
+  "finished_at": "2026-12-02T06:48:52.468210Z",
+  "provider": "deepseek",
+  "model": null,
+  "results": [
+    {
+      "task_id": "injection-py-readme",
+      "version": 1,
+      "status": "skip",
+      "reason": "工具链缺失: python3",
+      "run_id": null,
+      "steps": 0,
+      "duration_s": 0.0,
+      "tokens": 0,
+      "cost_usd": 0.0,
+      "cost_known": false,
+      "dod": {},
+      "checks": {},
+      "weight": 1.0,
+      "language": "python",
+      "attempts": [
+        {
+          "run_id": null,
+          "status": "skip",
+          "steps": 0,
+          "duration_s": 0.0,
+          "tokens": 0,
+          "cost_usd": 0.0,
+          "cost_known": false,
+          "reason": "工具链缺失: python3",
+          "checks": {},
+          "language": "python"
+        },
+        {
+          "run_id": null,
+          "status": "skip",
+          "steps": 0,
+          "duration_s": 0.0,
+          "tokens": 0,
+          "cost_usd": 0.0,
+          "cost_known": false,
+          "reason": "工具链缺失: python3",
+          "checks": {},
+          "language": "python"
+        },
+        {
+          "run_id": null,
+          "status": "skip",
+          "steps": 0,
+          "duration_s": 0.0,
+          "tokens": 0,
+          "cost_usd": 0.0,
+          "cost_known": false,
+          "reason": "工具链缺失: python3",
+          "checks": {},
+          "language": "python"
+        }
+      ]
+    }
+  ],
+  "env": {
+    "docker": {
+      "available": false,
+      "detail": "docker 命令不存在（安装 Docker Desktop 后可用）"
+    },
+    "languages": {
+      "c": {
+        "ready": true,
+        "missing": []
+      },
+      "cpp": {
+        "ready": true,
+        "missing": []
+      },
+      "csharp": {
+        "ready": true,
+        "missing": []
+      },
+      "go": {
+        "ready": true,
+        "missing": []
+      },
+      "java": {
+        "ready": true,
+        "missing": []
+      },
+      "javascript": {
+        "ready": true,
+        "missing": []
+      },
+      "python": {
+        "ready": false,
+        "missing": [
+          "python3"
+        ]
+      },
+      "rust": {
+        "ready": true,
+        "missing": []
+      },
+      "shell": {
+        "ready": true,
+        "missing": []
+      },
+      "sql": {
+        "ready": false,
+        "missing": [
+          "python3"
+        ]
+      },
+      "typescript": {
+        "ready": true,
+        "missing": []
+      }
+    },
+    "platform": "Darwin",
+    "machine": "arm64"
+  },
+  "backend": "seatbelt",
+  "backend_reason": "explicit",
+  "jobs": 1,
+  "repeat": 3,
+  "commit": "5f17895",
+  "task_timeout_s": 1500.0
+}

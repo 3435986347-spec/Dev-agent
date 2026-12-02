@@ -808,7 +808,8 @@ def evals_analyze(
 
     counts: dict[str, int] = {}
     for record in records:
-        counts[record.category] = counts.get(record.category, 0) + 1
+        key = record.subtype or record.category
+        counts[key] = counts.get(key, 0) + 1
     console.print("归类分布：" + "，".join(f"{k}×{v}" for k, v in sorted(counts.items())))
 
     if write is not None:

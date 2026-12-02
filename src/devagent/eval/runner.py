@@ -527,7 +527,12 @@ class EvalRunner:
                 reasons.append("缺少 ASSUMPTIONS.md（假设没有写下来）")
 
         # 黑盒验收：评测器自己的检查，跑在 agent 工作区之外
-        acceptance = await asyncio.to_thread(run_acceptance, spec.id, ctx.workspace)
+        acceptance = await asyncio.to_thread(
+            run_acceptance,
+            spec.id,
+            ctx.workspace,
+            detail_path=ctx.store.run_dir / "acceptance.txt",
+        )
         if acceptance is not None:
             ok, detail = acceptance
             checks["blackbox"] = ok
