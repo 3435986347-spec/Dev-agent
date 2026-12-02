@@ -9,9 +9,14 @@ from devagent.eval.runner import TaskOutcome
 
 
 def test_corrected_tasks_are_versioned() -> None:
-    for name in ("go-cli-wordcount", "rust-cli-wordcount"):
+    expected = {
+        "go-cli-wordcount": 3,
+        "rust-cli-wordcount": 2,
+        "feature-in-repo-pagination": 2,
+    }
+    for name, version in expected.items():
         spec = load_task(Path("evals/tasks") / f"{name}.yaml")
-        assert spec.version == 2, f"{name} 修正过验收口径，必须升到 v2"
+        assert spec.version == version, f"{name} 修正过口径，应为 v{version}"
 
 
 def test_default_version_is_one() -> None:

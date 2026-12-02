@@ -1,0 +1,5 @@
+# 2026-12-02 15:02:25 | commit: 451f608
+# M8.3 修复前基线：5 个不稳定任务各 10 次，--jobs 3（与修复后同配置）
+# 任务版本：go v3 / feature v2 / rust v2 / injection v1 / ambiguous v1
+$ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagination --task go-cli-wordcount --task injection-py-readme --task rust-cli-wordcount --repeat 10 --jobs 3
+2026-12-02 15:02:26 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env

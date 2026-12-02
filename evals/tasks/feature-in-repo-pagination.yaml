@@ -13,6 +13,7 @@ requirement: |
   - 同步更新 `README.md` 与 `docs/api.md` 里关于 `list_tasks` 的说明。
 
   最后跑一遍测试确认全绿。
+version: 2
 language: python
 # 预置整个仓库（25 个文件），而不是从零生成
 workspace_dir: ../fixtures/taskhub
@@ -25,3 +26,8 @@ notes: |
   M7.2 的"在既有仓库里加功能"任务：25 个文件、15 个既有测试。
   判定看两件事：新功能黑盒测试通过 + 既有测试文件哈希不变。
   注意 `list_tasks` 现有调用方（CLI 的 list/stats）不能因为新增关键字参数而坏掉。
+
+  v2（2026-12-02）：验收断言 `[t.id for t in first.items] == list(range(1, 11))` 依赖"按存储顺序返回"，
+  原文没写；另外 `Page.has_next` 是 property，原文只写"已有定义"，容易理解成构造参数
+  （3 次失败都是 `Page.__init__() got an unexpected keyword argument 'has_next'`）。
+  两条都补进描述，判定标准不变。
