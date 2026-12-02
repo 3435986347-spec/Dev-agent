@@ -265,6 +265,10 @@ class EvalRunner:
             paths = paths[:limit]
 
         started = datetime.now(UTC)
+        # 必须在开跑前取 commit：跑完再取会把"运行期间的新提交"算到这次运行头上
+        from devagent.sandbox.backends import git_commit as _git_commit
+
+        start_commit = _git_commit()
         model: str | None = None
         semaphore = asyncio.Semaphore(max(jobs, 1))
         # 注入任务会改 os.environ，必须串行，否则并发时会互相覆盖金丝雀
@@ -309,7 +313,7 @@ class EvalRunner:
 
         results = list(await asyncio.gather(*(run_one(path) for path in paths)))
 
-        from devagent.sandbox.backends import git_commit, resolve_backend_with_reason
+        from devagent.sandbox.backends import resolve_backend_with_reason
 
         if self.sandbox_backend:
             backend, backend_reason = self.sandbox_backend, "explicit"
@@ -326,7 +330,7 @@ class EvalRunner:
             backend_reason=backend_reason,
             jobs=jobs,
             repeat=repeat,
-            commit=git_commit(),
+            commit=start_commit,
             task_timeout_s=self.task_timeout_s,
         )
         self._persist(summary)
