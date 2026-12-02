@@ -1,0 +1,37 @@
+# 2026-12-02 11:04:33 | commit: 912e71c
+# M8.1 doctor 沙箱诊断（工具链 PATH 修正后：11/11 就绪）
+$ uv run devagent doctor
+2026-12-02 11:04:34 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env
+1. 密钥
+  /Users/mingzhang.huang/.config/devagent/env  权限 0o600
+  DEVAGENT_LLM_API_KEY：已设置
+  项目目录的 .env 只含非密钥变量（PATH 等），可以保留
+
+2. 沙箱后端
+  平台：Darwin 27.2.0 / arm64
+  sandbox-exec：存在（/usr/bin/sandbox-exec）
+  嵌套沙箱探测：sandbox-exec 可用（最小策略执行成功）
+  srt：/Users/mingzhang.huang/.local/npm-global/bin/srt
+  srt_version：0.0.83
+  node：v22.22.2
+
+  seatbelt  可用=是  已实现未验证             
+声明=文件读隔离、文件写隔离、网络隔离、内存/进程限制；已覆盖=无
+            srt /Users/mingzhang.huang/.local/npm-global/bin/srt 可用
+  docker    可用=否  无验证记录              
+声明=文件读隔离、文件写隔离、网络隔离、内存/进程限制；已覆盖=无
+            docker 命令不存在（安装 Docker Desktop 后可用）
+  local     可用=是  未隔离（基础检查通过）        声明=无隔离；已覆盖=无
+            受限子进程 + 临时 HOME（防手滑）
+  默认后端：local（fallback）
+  local 未隔离（基础检查通过）：真实运行需要 
+DEVAGENT_ALLOW_LOCAL=1（当前未设置）
+    · 无内核级网络隔离（外连靠策略拦截，可绕过）
+    · 无文件系统命名空间（靠路径校验，不是 mount 隔离）
+    · macOS 无 cgroup（内存上限只能事后发现）
+    · 无法阻止子进程主动读取工作区外的可读文件（除非命中策略规则）
+
+3. 语言工具链
+  就绪 11/11：c, cpp, csharp, go, java, javascript, python, rust, shell, sql, 
+typescript
+exit=0

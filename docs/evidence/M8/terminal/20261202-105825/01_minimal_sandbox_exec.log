@@ -1,0 +1,4 @@
+# 2026-12-02 10:58:27 | commit: 912e71c
+# 命令：/usr/bin/sandbox-exec -p (version 1)(allow default) /bin/echo hi
+
+sandbox-exec: sandbox_apply: Operation not permitted

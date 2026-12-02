@@ -231,6 +231,7 @@ class EvalRunner:
         budget_cost: float = 1.5,
         task_timeout_s: float = 1500.0,
         prompts_dir: Path = DEFAULT_PROMPTS_DIR,
+        sandbox_backend: str | None = None,
     ) -> None:
         self.provider = provider
         self.tasks_dir = tasks_dir
@@ -239,6 +240,8 @@ class EvalRunner:
         self.budget_cost = budget_cost
         self.task_timeout_s = task_timeout_s
         self.prompts_dir = prompts_dir
+        # None = 按注册表选（默认行为）；"seatbelt" = 强制在 Terminal 里验证用
+        self.sandbox_backend = sandbox_backend
 
     # ------------------------------------------------------------------ #
     def task_paths(self) -> list[Path]:
@@ -306,7 +309,10 @@ class EvalRunner:
 
         from devagent.sandbox.backends import git_commit, resolve_backend_with_reason
 
-        backend, backend_reason = resolve_backend_with_reason()
+        if self.sandbox_backend:
+            backend, backend_reason = self.sandbox_backend, "explicit"
+        else:
+            backend, backend_reason = resolve_backend_with_reason()
         summary = EvalSummary(
             started_at=started,
             finished_at=datetime.now(UTC),
@@ -400,6 +406,7 @@ class EvalRunner:
                 # 评测是受控上下文：任务文件是我们自己写的，且本机可能只有 local 可用。
                 # 这里显式放行，而不是要求评测机去 export 环境变量。
                 allow_local_run=True,
+                sandbox_backend=self.sandbox_backend,
             )
             machine = StateMachine(
                 ctx,

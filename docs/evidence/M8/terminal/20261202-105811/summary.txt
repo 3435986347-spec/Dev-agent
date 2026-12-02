@@ -1,0 +1,8 @@
+DevAgent M8.1 Terminal 自检
+时间：2026-12-02 10:58:11
+commit：912e71c
+日志目录：docs/evidence/M8/terminal/20261202-105811
+说明：此脚本只做无害检查；不写系统配置，不安装全局包。
+
+── [01] minimal_sandbox_exec
+   $ /usr/bin/sandbox-exec -p (version 1)(allow default) /bin/echo hi

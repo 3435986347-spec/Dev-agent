@@ -691,6 +691,9 @@ def evals_run(
     timeout_s: float = typer.Option(1500.0, "--task-timeout"),
     repeat: int = typer.Option(3, "--repeat", help="每个任务重复跑几次（≥2 可看稳定性）"),
     jobs: int = typer.Option(1, "--jobs", help="并发任务数"),
+    sandbox: str | None = typer.Option(
+        None, "--sandbox", help="强制指定沙箱后端（seatbelt/docker/local），默认按注册表选"
+    ),
     no_experience: bool = typer.Option(
         False, "--no-experience", help="关闭经验库注入（A/B 实验用）"
     ),
@@ -712,6 +715,7 @@ def evals_run(
         max_steps=max_steps,
         budget_cost=budget_cost,
         task_timeout_s=timeout_s,
+        sandbox_backend=sandbox,
     )
     only = list(task) if task else None
     summary = asyncio.run(runner.run_all(only=only, repeat=repeat, jobs=jobs))
@@ -850,18 +854,22 @@ def doctor(
             console.print("  项目目录的 .env 只含非密钥变量（PATH 等），可以保留")
 
     console.print("\n[bold]2. 沙箱后端[/bold]")
-    from devagent.sandbox.backends import backend_status_label, resolve_backend_with_reason
+    from devagent.sandbox.backends import LOCAL_LIMITS, allow_local, resolve_backend_with_reason
+    from devagent.sandbox.diagnostics import collect
 
+    diag = asyncio.run(collect(load_records()))
+    for line in diag.render():
+        console.print(line)
     chosen, reason = resolve_backend_with_reason()
-    records = load_records()
-    for name in ("seatbelt", "docker", "local"):
-        ok, detail = _probe_backend(name)
-        record = records.get(name)
-        console.print(
-            f"  {name:<9} 可用={'是' if ok else '否':<2} "
-            f"{backend_status_label(record):<18} {detail[:52]}"
-        )
     console.print(f"  默认后端：{chosen}（{reason}）")
+    if chosen == "local":
+        state = "已设置" if allow_local() else "未设置"
+        console.print(
+            f"  [yellow]local 未隔离（基础检查通过）：真实运行需要 "
+            f"DEVAGENT_ALLOW_LOCAL=1（当前{state}）[/yellow]"
+        )
+        for item in LOCAL_LIMITS:
+            console.print(f"    · {item}")
 
     console.print("\n[bold]3. 语言工具链[/bold]")
     statuses = asyncio.run(probe_all(LanguageRegistry.load().all()))

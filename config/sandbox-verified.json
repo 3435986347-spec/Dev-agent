@@ -1,6 +1,6 @@
 {
   "note": "此文件由 scripts/verify_sandbox.py 自动写入，请勿手工编辑",
-  "updated_at": "2026-12-02T02:48:48+00:00",
+  "updated_at": "2026-12-02T02:58:33+00:00",
   "backends": {
     "local": {
       "verified": false,
@@ -41,7 +41,7 @@
       "checked_at": null,
       "checked_commit": null,
       "checks": {},
-      "detail": "无法启动：SandboxError: seatbelt 后端不可用：srt 退出码 71: sandbox-exec: sandbox_apply: Operation not permitted",
+      "detail": "无法启动：SandboxError: seatbelt 后端不可用：疑似运行在外层沙箱内，无法在此处创建沙箱（推断依据：最小 sandbox-exec 以退出码 71 失败；同一命令在 Terminal.app 中可成功）",
       "declared": [
         "file_read",
         "file_write",

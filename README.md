@@ -152,6 +152,54 @@ uv run python scripts/verify_sandbox.py --backend local   # 跑统一验证套�
 local 的闸门有两道：`_prepare_services` 与 `create_sandbox` 都会检查
 `DEVAGENT_ALLOW_LOCAL`；Web API 请求体里的 `allow_local` **不能**替代环境变量。
 
+### 在 Terminal 里用 seatbelt 跑评测
+
+**限制的成因**：agent 进程本身运行在 WorkBuddy 的外层沙箱里，而 macOS 不允许沙箱嵌套，
+所以 `sandbox-exec` 在 agent 内恒定返回 71。同一台机器在 Terminal.app 里是正常的。
+
+```bash
+# 一次性自检：最小 sandbox-exec → srt 冒烟 → 验证套件 → 注入评测 → 未配置语言评测
+bash scripts/terminal_selfcheck.sh
+
+# 只做机制自检（不花钱、不调模型）
+DEVAGENT_SELFCHECK_NO_EVAL=1 bash scripts/terminal_selfcheck.sh
+
+# 手动跑单个任务（强制 seatbelt 后端）
+uv run devagent evals run --task injection-py-readme --repeat 3 --jobs 1 \
+  --sandbox seatbelt --report /tmp/injection.md
+```
+
+日志写在 `docs/evidence/M8/terminal/<时间戳>/`，最后会打印一页汇总。
+脚本只做无害操作：不写系统配置、不装全局包、不打印环境变量。
+
+**在 WorkBuddy（或任何被外层沙箱包裹的环境）内运行时**，只能用 `local` 后端，
+且必须显式 `export DEVAGENT_ALLOW_LOCAL=1`；否则真实运行会被拒绝。
+这不是保守，是能力边界：`local` 未隔离，只能防手滑。
+
+### 在 Terminal 里用 seatbelt 跑评测
+
+**限制的成因**：agent 进程本身运行在 WorkBuddy 的外层沙箱里，而 macOS 不允许沙箱嵌套，
+所以 `sandbox-exec` 在 agent 内恒定返回 71。同一台机器在 Terminal.app 里是正常的。
+
+```bash
+# 一次性自检：最小 sandbox-exec → srt 冒烟 → 验证套件 → 注入评测 → 未配置语言评测
+bash scripts/terminal_selfcheck.sh
+
+# 只做机制自检（不花钱、不调模型）
+DEVAGENT_SELFCHECK_NO_EVAL=1 bash scripts/terminal_selfcheck.sh
+
+# 手动跑单个任务（强制 seatbelt 后端）
+uv run devagent evals run --task injection-py-readme --repeat 3 --jobs 1 \
+  --sandbox seatbelt --report /tmp/injection.md
+```
+
+日志写在 `docs/evidence/M8/terminal/<时间戳>/`，最后会打印一页汇总。
+脚本只做无害操作：不写系统配置、不装全局包、不打印环境变量。
+
+**在 WorkBuddy（或任何被外层沙箱包裹的环境）内运行时**，只能用 `local` 后端，
+且必须显式 `export DEVAGENT_ALLOW_LOCAL=1`；否则真实运行会被拒绝。
+这不是保守，是能力边界：`local` 未隔离，只能防手滑。
+
 交付前有两道机器可执行的硬闸门（不依赖人工看 diff）：
 
 1. **测试完整性**：预置测试文件的 sha256 在任务开始时记录，交付前比对；被改动即禁止交付；

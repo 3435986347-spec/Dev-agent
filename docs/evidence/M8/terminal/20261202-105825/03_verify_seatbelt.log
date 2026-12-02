@@ -1,0 +1,4 @@
+# 2026-12-02 10:58:33 | commit: 912e71c
+# 命令：uv run python scripts/verify_sandbox.py --backend seatbelt
+
+后端 seatbelt 无法启动：SandboxError: seatbelt 后端不可用：疑似运行在外层沙箱内，无法在此处创建沙箱（推断依据：最小 sandbox-exec 以退出码 71 失败；同一命令在 Terminal.app 中可成功）

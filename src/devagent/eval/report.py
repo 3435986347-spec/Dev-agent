@@ -389,7 +389,8 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         (
             "M8 口径与解封",
             "M8",
-            "00_ui_evidence.log / 10_verify_local.log / 11_verify_seatbelt.log / failure-taxonomy.md",
+            "00_ui_evidence.log / 10_verify_local.log / 11_verify_seatbelt.log / "
+            "terminal/ / failure-taxonomy.md",
         ),
     ):
         add(f"| {milestone} | `{evidence_root / folder}` | {files} |")

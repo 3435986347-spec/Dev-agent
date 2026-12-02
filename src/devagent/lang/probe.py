@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import re
 import shutil
 import tempfile
@@ -16,7 +17,7 @@ from dataclasses import dataclass, field
 from pydantic import BaseModel, Field
 
 from devagent.lang.models import BinarySpec, LanguageConfig
-from devagent.sandbox.limits import build_env
+from devagent.sandbox.limits import build_env, toolchain_path
 
 _VERSION = re.compile(r"(\d+)(?:\.(\d+))?(?:\.(\d+))?")
 _PROBE_TIMEOUT_S = 10.0
@@ -73,7 +74,9 @@ async def probe_binary(
     if cache is not None and spec.name in cache.results:
         return cache.results[spec.name]
 
-    path = shutil.which(spec.name)
+    # 用与子进程相同的 PATH 查找：否则会出现"which 找不到、沙箱里其实能跑"
+    search_path = toolchain_path(os.environ.get("PATH"))
+    path = shutil.which(spec.name, path=search_path)
     if path is None:
         status = ToolchainStatus(
             name=spec.name,

@@ -43,6 +43,41 @@ ENV_ALLOWLIST: tuple[str, ...] = (
     "JAVA_HOME",
 )
 
+# 工具链可能装在用户目录，而启动 agent 的 shell 未必把它们的 bin 放进 PATH
+# （WorkBuddy 的 shell 运行时会重写 PATH）。这里补上已知位置：
+# 找不到 go/cargo/dotnet 会让整个语言的评测被 skip，而这与本机是否装了 SDK 无关。
+TOOLCHAIN_BIN_DIRS: tuple[str, ...] = (
+    "~/.local/go/bin",
+    "~/.cargo/bin",
+    "~/.dotnet",
+    "~/.local/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+)
+
+
+# 这些变量指向"SDK 装在哪"。父进程没设时按常见位置补默认值——
+# 不补的话，隔离 HOME 会让 rustup 报 "no default toolchain"、dotnet 找不到 SDK。
+DEFAULT_TOOLCHAIN_ENV: dict[str, str] = {
+    "RUSTUP_HOME": "~/.rustup",
+    "CARGO_HOME": "~/.cargo",
+    "DOTNET_ROOT": "~/.dotnet",
+    "GOROOT": "~/.local/go",
+    "GOPATH": "~/go",
+}
+
+
+def toolchain_path(base: str | None = None) -> str:
+    """在给定 PATH 后面补上已知工具链目录（只补真实存在的）。"""
+    raw_path = base if base is not None else os.environ.get("PATH", "")
+    parts = [item for item in raw_path.split(":") if item]
+    for raw in TOOLCHAIN_BIN_DIRS:
+        resolved = str(Path(raw).expanduser())
+        if resolved not in parts and Path(resolved).is_dir():
+            parts.append(resolved)
+    return ":".join(parts)
+
+
 # 名字里带这些词的变量，即使是显式传入也拒绝
 SENSITIVE_ENV = re.compile(
     r"(?i)(api[_-]?key|access[_-]?key|secret|token|password|passwd|credential|session|cookie|auth)"
@@ -96,6 +131,13 @@ def build_env(
         if not value:
             continue
         env[key] = strip_agent_venv(value) if key == "PATH" else value
+    for key, raw in DEFAULT_TOOLCHAIN_ENV.items():
+        if env.get(key):
+            continue
+        resolved = str(Path(raw).expanduser())
+        if Path(resolved).is_dir():
+            env[key] = resolved
+    env["PATH"] = toolchain_path(env.get("PATH"))
     env["HOME"] = home
     env["TMPDIR"] = tmpdir
     env["PYTHONIOENCODING"] = "utf-8"
