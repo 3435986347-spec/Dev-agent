@@ -178,14 +178,18 @@ def classify(
     # 环境类：工具链/网络/解释器层面的错误出现在最后的失败里
     env_markers = (
         "command not found",
-        "No such file",
+        "no such file",
         "not found:",
-        "Could not resolve",
+        "could not resolve",
         "timed out",
+        "permission denied",
+        "permissionerror",
     )
-    for error in _tool_errors(events, limit=2):
-        if any(marker.lower() in error.lower() for marker in env_markers):
-            return "C", "中", f"最后的错误像环境问题：{error}", "P2"
+    # 失败说明本身也可能带环境线索（黑盒验收的输出在 attempt.reason 里）
+    blob = f"{attempt.reason} " + " ".join(_tool_errors(events, limit=3))
+    for marker in env_markers:
+        if marker in blob.lower():
+            return "C", "中", f"最后的错误像环境问题（{marker}）：{blob[:140]}", "P2"
 
     if "implement 阶段连续失败" in reason:
         if len(blocks) >= 2:

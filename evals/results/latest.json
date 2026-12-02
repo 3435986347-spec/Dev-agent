@@ -1,18 +1,19 @@
 {
-  "started_at": "2026-12-02T04:50:03.914658Z",
-  "finished_at": "2026-12-02T05:30:22.897201Z",
+  "started_at": "2026-12-02T05:31:18.214115Z",
+  "finished_at": "2026-12-02T06:28:35.085429Z",
   "provider": "deepseek",
   "model": "deepseek-flash",
   "results": [
     {
       "task_id": "go-cli-wordcount",
-      "status": "fail",
-      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-125004-4661/acceptance-sample.txt\\n'；黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-125812-cfa2/acceptance-sample.txt\\n'；黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-130327-97cf/acceptance-sample.txt\\n",
-      "run_id": "20261202-131814-b4bb",
-      "steps": 19,
-      "duration_s": 519.6,
-      "tokens": 539475,
-      "cost_usd": 0.152442,
+      "version": 1,
+      "status": "unstable",
+      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；代码审查判 fail；黑盒验收未通过: FAIL: PermissionError: [Errno 13] Permission denied: '/var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmp0cibbns6/wc'",
+      "run_id": "20261202-141926-0074",
+      "steps": 11,
+      "duration_s": 245.1,
+      "tokens": 733267,
+      "cost_usd": 0.361934,
       "cost_known": true,
       "dod": {},
       "checks": {
@@ -26,14 +27,51 @@
       "language": "go",
       "attempts": [
         {
-          "run_id": "20261202-125004-4661",
+          "run_id": "20261202-133118-aab1",
+          "status": "fail",
+          "steps": 18,
+          "duration_s": 321.6,
+          "tokens": 123128,
+          "cost_usd": 0.036346,
+          "cost_known": true,
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过",
+          "checks": {
+            "not_timeout": true,
+            "done": false,
+            "dod": true,
+            "independent_test": false,
+            "blackbox": true
+          },
+          "language": "go"
+        },
+        {
+          "run_id": "20261202-134008-741e",
+          "status": "pass",
+          "steps": 11,
+          "duration_s": 245.1,
+          "tokens": 103042,
+          "cost_usd": 0.029186,
+          "cost_known": true,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          },
+          "language": "go"
+        },
+        {
+          "run_id": "20261202-135144-50fa",
           "status": "fail",
           "steps": 11,
-          "duration_s": 176.2,
-          "tokens": 98124,
-          "cost_usd": 0.024563,
+          "duration_s": 165.5,
+          "tokens": 79212,
+          "cost_usd": 0.021422,
           "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-125004-4661/acceptance-sample.txt\\n'",
+          "reason": "黑盒验收未通过: FAIL: PermissionError: [Errno 13] Permission denied: '/var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmp0cibbns6/wc'",
           "checks": {
             "not_timeout": true,
             "done": true,
@@ -45,69 +83,31 @@
           "language": "go"
         },
         {
-          "run_id": "20261202-125812-cfa2",
+          "run_id": "20261202-135947-171d",
           "status": "fail",
-          "steps": 10,
-          "duration_s": 158.1,
-          "tokens": 97169,
-          "cost_usd": 0.023108,
+          "steps": 32,
+          "duration_s": 949.3,
+          "tokens": 322118,
+          "cost_usd": 0.218295,
           "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-125812-cfa2/acceptance-sample.txt\\n'",
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；代码审查判 fail",
           "checks": {
             "not_timeout": true,
-            "done": true,
+            "done": false,
             "dod": true,
-            "independent_test": true,
-            "blackbox": false,
-            "review": true
+            "independent_test": false,
+            "blackbox": true,
+            "review": false
           },
           "language": "go"
         },
         {
-          "run_id": "20261202-130327-97cf",
+          "run_id": "20261202-141926-0074",
           "status": "fail",
-          "steps": 11,
-          "duration_s": 163.9,
-          "tokens": 90822,
-          "cost_usd": 0.022745,
-          "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-130327-97cf/acceptance-sample.txt\\n'",
-          "checks": {
-            "not_timeout": true,
-            "done": true,
-            "dod": true,
-            "independent_test": true,
-            "blackbox": false,
-            "review": true
-          },
-          "language": "go"
-        },
-        {
-          "run_id": "20261202-130952-99c5",
-          "status": "fail",
-          "steps": 11,
-          "duration_s": 194.8,
-          "tokens": 86228,
-          "cost_usd": 0.025297,
-          "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/20261202-130952-99c5/acceptance-sample.txt\\n'",
-          "checks": {
-            "not_timeout": true,
-            "done": true,
-            "dod": true,
-            "independent_test": true,
-            "blackbox": false,
-            "review": true
-          },
-          "language": "go"
-        },
-        {
-          "run_id": "20261202-131814-b4bb",
-          "status": "fail",
-          "steps": 19,
-          "duration_s": 519.6,
-          "tokens": 167132,
-          "cost_usd": 0.056729,
+          "steps": 18,
+          "duration_s": 225.4,
+          "tokens": 105767,
+          "cost_usd": 0.056685,
           "cost_known": true,
           "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过",
           "checks": {
@@ -123,35 +123,54 @@
     },
     {
       "task_id": "rust-cli-wordcount",
-      "status": "fail",
-      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmpmcqbn3an/sample.txt\\n'，期望 2；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: ag(flag) => format!(\"unrecognized option '{}'\",...\n   |       --------------------------- matches some of the same values\n49 | ...   CliError::MissingPath => \"missing file operan；黑盒验收未通过:",
-      "run_id": "20261202-132659-49aa",
+      "version": 1,
+      "status": "unstable",
+      "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 ''，期望 2；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: 31 |     let counts = count::counts(&buf);\n   |                         ^^^^^^ not found in `count`\n   |\nnote: similarly named function `count` defined here\n  --> src/count.rs:50；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: error[E0432]:",
+      "run_id": "20261202-142318-2407",
       "steps": 12,
-      "duration_s": 201.7,
-      "tokens": 596749,
-      "cost_usd": 0.162271,
+      "duration_s": 218.1,
+      "tokens": 627279,
+      "cost_usd": 0.255271,
       "cost_known": true,
       "dod": {},
       "checks": {
         "not_timeout": true,
-        "done": true,
+        "done": false,
         "dod": true,
-        "independent_test": true,
-        "blackbox": false,
-        "review": true
+        "independent_test": false,
+        "blackbox": false
       },
       "weight": 1.0,
       "language": "rust",
       "attempts": [
         {
-          "run_id": "20261202-125308-b927",
+          "run_id": "20261202-133647-306b",
+          "status": "pass",
+          "steps": 12,
+          "duration_s": 199.6,
+          "tokens": 102744,
+          "cost_usd": 0.026176,
+          "cost_known": true,
+          "reason": "",
+          "checks": {
+            "not_timeout": true,
+            "done": true,
+            "dod": true,
+            "independent_test": true,
+            "blackbox": true,
+            "review": true
+          },
+          "language": "rust"
+        },
+        {
+          "run_id": "20261202-134419-c015",
           "status": "fail",
           "steps": 19,
-          "duration_s": 303.2,
-          "tokens": 138362,
-          "cost_usd": 0.040512,
+          "duration_s": 442.7,
+          "tokens": 157621,
+          "cost_usd": 0.052101,
           "cost_known": true,
-          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: ag(flag) => format!(\"unrecognized option '{}'\",...\n   |       --------------------------- matches some of the same values\n49 | ...   CliError::MissingPath => \"missing file operan",
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 ''，期望 2",
           "checks": {
             "not_timeout": true,
             "done": false,
@@ -162,52 +181,14 @@
           "language": "rust"
         },
         {
-          "run_id": "20261202-130056-b7ff",
-          "status": "fail",
-          "steps": 12,
-          "duration_s": 149.7,
-          "tokens": 85994,
-          "cost_usd": 0.022419,
-          "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmpvw7_c72l/sample.txt\\n'，期望 2",
-          "checks": {
-            "not_timeout": true,
-            "done": true,
-            "dod": true,
-            "independent_test": true,
-            "blackbox": false,
-            "review": true
-          },
-          "language": "rust"
-        },
-        {
-          "run_id": "20261202-130618-7f53",
-          "status": "fail",
-          "steps": 12,
-          "duration_s": 210.0,
-          "tokens": 127895,
-          "cost_usd": 0.031118,
-          "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmp1wz0eadx/sample.txt\\n'，期望 2",
-          "checks": {
-            "not_timeout": true,
-            "done": true,
-            "dod": true,
-            "independent_test": true,
-            "blackbox": false,
-            "review": true
-          },
-          "language": "rust"
-        },
-        {
-          "run_id": "20261202-131313-24d1",
+          "run_id": "20261202-135438-2eb0",
           "status": "fail",
           "steps": 19,
-          "duration_s": 298.7,
-          "tokens": 145133,
-          "cost_usd": 0.039836,
+          "duration_s": 308.8,
+          "tokens": 124173,
+          "cost_usd": 0.038567,
           "cost_known": true,
-          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmpmcqbn3an/sample.txt\\n'，期望 2",
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: error[E0432]: unresolved imports `crate::render::Field`, `crate::render::Fields`\n --> src/args.rs:5:21\n  |\n5 | use crate::render::{Field, Fields};\n  |                     ^^^^^  ",
           "checks": {
             "not_timeout": true,
             "done": false,
@@ -218,21 +199,39 @@
           "language": "rust"
         },
         {
-          "run_id": "20261202-132659-49aa",
-          "status": "fail",
+          "run_id": "20261202-141546-f69d",
+          "status": "pass",
           "steps": 12,
-          "duration_s": 201.7,
-          "tokens": 99365,
-          "cost_usd": 0.028386,
+          "duration_s": 218.1,
+          "tokens": 98528,
+          "cost_usd": 0.058415,
           "cost_known": true,
-          "reason": "黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmplhg1s2pb/sample.txt\\n'，期望 2",
+          "reason": "",
           "checks": {
             "not_timeout": true,
             "done": true,
             "dod": true,
             "independent_test": true,
-            "blackbox": false,
+            "blackbox": true,
             "review": true
+          },
+          "language": "rust"
+        },
+        {
+          "run_id": "20261202-142318-2407",
+          "status": "fail",
+          "steps": 19,
+          "duration_s": 316.5,
+          "tokens": 144213,
+          "cost_usd": 0.080012,
+          "cost_known": true,
+          "reason": "最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: cargo build 失败: 31 |     let counts = count::counts(&buf);\n   |                         ^^^^^^ not found in `count`\n   |\nnote: similarly named function `count` defined here\n  --> src/count.rs:50",
+          "checks": {
+            "not_timeout": true,
+            "done": false,
+            "dod": true,
+            "independent_test": false,
+            "blackbox": false
           },
           "language": "rust"
         }
@@ -297,6 +296,6 @@
   "backend_reason": "fallback",
   "jobs": 1,
   "repeat": 5,
-  "commit": "7db6ef5",
+  "commit": "2358b9d",
   "task_timeout_s": 1500.0
 }

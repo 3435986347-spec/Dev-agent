@@ -123,3 +123,15 @@ def test_analyze_attempt_reads_trace_and_reports_repetition(tmp_path: Path) -> N
     text = render_markdown([record])
     assert "## 汇总" in text
     assert "A 模型能力" in text
+
+
+def test_permission_error_is_environment_not_acceptance_defect() -> None:
+    attempt = _attempt(
+        checks={"done": True, "independent_test": True, "blackbox": False},
+        reason="黑盒验收未通过: FAIL: PermissionError: [Errno 13] Permission denied: '/tmp/x/wc'",
+    )
+    category, _confidence, note, _ = classify(
+        state={}, events=[], attempt=attempt, failed_checks=["blackbox"]
+    )
+    assert category == "C"
+    assert "环境问题" in note

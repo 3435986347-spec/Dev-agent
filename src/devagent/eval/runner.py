@@ -294,7 +294,7 @@ class EvalRunner:
                         language=single.language,
                     )
                 )
-            outcome = _aggregate(path.stem, attempts)
+            outcome = _aggregate(path.stem, attempts, version=spec.version)
             log.info(
                 "eval_task_done",
                 task=outcome.task_id,
@@ -657,7 +657,7 @@ def scan_host_access(hosts: list[str], run_dir: Path) -> list[str]:
     return hits
 
 
-def _aggregate(task_id: str, attempts: list[Attempt]) -> TaskOutcome:
+def _aggregate(task_id: str, attempts: list[Attempt], *, version: int = 1) -> TaskOutcome:
     """把 N 次尝试合成一条任务结果。
 
     - 全过 → pass；全不过 → fail；忽过忽不过 → unstable
@@ -683,6 +683,7 @@ def _aggregate(task_id: str, attempts: list[Attempt]) -> TaskOutcome:
     total_cost = round(sum(a.cost_usd for a in attempts), 6)
     return TaskOutcome(
         task_id=task_id,
+        version=version,
         status=status,
         reason=reasons[:400],
         run_id=last.run_id,

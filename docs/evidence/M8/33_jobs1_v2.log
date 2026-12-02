@@ -2,3 +2,41 @@
 # M8.2 go/rust 任务 v2 重跑：v1 的 -l/-w/-c 验收要求输出恰好是数字，与「与 wc 一致」矛盾
 $ uv run devagent evals run --task go-cli-wordcount --task rust-cli-wordcount --repeat 5 --jobs 1
 2026-12-02 13:31:18 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env
+2026-12-02 13:33:21 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:37:50 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:38:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:42:42 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:43:35 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:44:33 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=clarifier strategy=tool
+2026-12-02 13:46:44 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:50:23 [warning  ] response_truncated             completion_tokens=16000 model=deepseek-flash reasoning_tokens=13464
+2026-12-02 13:50:23 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:51:53 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=clarifier strategy=tool
+2026-12-02 14:00:56 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:04:53 [warning  ] response_truncated             completion_tokens=16000 model=deepseek-flash reasoning_tokens=15344
+2026-12-02 14:04:53 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:09:22 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:11:01 [info     ] rollback_done                  previous=95ef7f836da5fa632bb6cdb8e2ab8cf353fd71c4 reopened=['T1', 'T2', 'T3', 'T4', 'T5'] target=05a9eb1380d6c9c34985316ee1211541c661e635
+2026-12-02 14:14:25 [warning  ] response_truncated             completion_tokens=20000 model=deepseek-flash reasoning_tokens=19321
+2026-12-02 14:14:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:23:18 [info     ] eval_task_done                 pass_rate=0.2 reason='最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；代码审查判 fail；黑盒验收未通过: FAIL: PermissionError:' status=unstable task=go-cli-wordcount
+2026-12-02 14:25:37 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:26:02 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:28:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 14:28:35 [info     ] eval_task_done                 pass_rate=0.4 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 ''，期望 2；最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL" status=unstable task=rust-cli-wordcount
+┏━━━━━━━━━━┳━━━━━━━━┳━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┓
+┃ 任务     ┃ 状态   ┃ n ┃ 单次通 … ┃ 步数(均… ┃ 耗时(均… ┃ tokens  ┃ 说明      ┃
+┡━━━━━━━━━━╇━━━━━━━━╇━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━┩
+│ go-cli-… │ 不稳定 │ 5 │ 20%      │ 11±0     │ 245s±0   │ 733,267 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+│ rust-cl… │ 不稳定 │ 5 │ 40%      │ 12±0     │ 209s±9   │ 627,279 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+└──────────┴────────┴───┴──────────┴──────────┴──────────┴─────────┴───────────┘
+
+通过 0 / 不稳定 2 / 失败 0 / 跳过 0
+单次通过率 30%（3/10）　稳定任务率 0%（0/2）　加权得分 0.00
+配置：后端 local / --jobs 1 / --repeat 5 / commit 2358b9d
+报告：docs/evidence/M8/33_jobs1_v2_report.md
+exit=0
