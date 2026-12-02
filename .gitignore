@@ -16,4 +16,6 @@ build/
 .pytest-tmp/
 scratch/
 .coverage
+.workbuddy-ai/
+.idea/
 htmlcov/
