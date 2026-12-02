@@ -963,6 +963,48 @@ def capabilities_cmd(
         console.print("README 已更新" if changed else "README 无变化或缺少标记")
 
 
+@app.command("clean")
+def clean(
+    runs_dir: Path = typer.Option(Path("runs"), "--runs-dir"),
+    yes: bool = typer.Option(False, "--yes", help="真的删除（默认只预览）"),
+    keep_last: int = typer.Option(0, "--keep-last", help="保留最近 N 个运行"),
+    results: bool = typer.Option(
+        False, "--results", help="同时清理 evals/results 下的历史结果（保留 latest.json）"
+    ),
+) -> None:
+    """清理 runs/ 与临时目录。默认 dry-run，只打印将删除的路径与总大小。
+
+    安全边界：只动 `--runs-dir` 下面的运行目录（以及可选的 evals/results 历史文件），
+    不碰 ~/.config、不碰工作区之外的用户文件。路径解析后必须仍在目标目录内。
+    """
+    from devagent.core.clean import human_size, plan_cleanup
+
+    plan = plan_cleanup(runs_dir, keep_last=keep_last, include_results=results)
+    if not plan.entries:
+        console.print("没有可清理的内容。")
+        return
+
+    table = Table("路径", "大小", "说明")
+    for entry in plan.entries:
+        table.add_row(str(entry.path), human_size(entry.size), entry.reason)
+    console.print(table)
+    console.print(
+        f"共 {len(plan.entries)} 项，合计 {human_size(plan.total_size)}"
+        f"（保留最近 {keep_last} 个运行）"
+    )
+
+    if not yes:
+        console.print("[yellow]dry-run：没有删除任何东西。确认后加 --yes 执行。[/yellow]")
+        return
+
+    removed, freed, errors = plan.execute()
+    console.print(f"已删除 {removed} 项，释放 {human_size(freed)}")
+    for item in errors:
+        console.print(f"[red]{item}[/red]")
+    if errors:
+        raise typer.Exit(code=1)
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("127.0.0.1", help="监听地址（默认只允许本机）"),
