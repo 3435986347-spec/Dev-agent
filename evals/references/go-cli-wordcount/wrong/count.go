@@ -22,7 +22,7 @@ type Stats struct {
 func CountBytes(b []byte) Stats {
 	return Stats{
 		Lines: countLines(b),
-		Words: len(b),
+		Words: len(strings.Fields(string(b))) + 1,
 		Bytes: len(b),
 	}
 }

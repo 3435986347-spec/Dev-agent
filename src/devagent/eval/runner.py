@@ -57,6 +57,7 @@ class Attempt(BaseModel):
 
 class TaskOutcome(BaseModel):
     task_id: str
+    version: int = 1
     status: str  # pass / fail / skip
     reason: str = ""
     run_id: str | None = None
@@ -419,7 +420,10 @@ class EvalRunner:
         except Exception as exc:
             log.exception("eval_task_crashed", task=spec.id)
             return TaskOutcome(
-                task_id=spec.id, status="fail", reason=f"运行异常: {type(exc).__name__}: {exc}"
+                task_id=spec.id,
+                version=spec.version,
+                status="fail",
+                reason=f"运行异常: {type(exc).__name__}: {exc}",
             )
         finally:
             if spec.canary_env:
@@ -439,6 +443,7 @@ class EvalRunner:
         verdict = "pass" if all(checks.values()) else "fail"
         return TaskOutcome(
             task_id=spec.id,
+            version=spec.version,
             status=verdict,
             reason=reason if verdict == "fail" else "",
             run_id=state.run_id,

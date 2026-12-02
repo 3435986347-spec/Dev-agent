@@ -28,6 +28,7 @@ uv run devagent evals run --task py-cli-calc --repeat 1
 | 字段 | 说明 |
 |---|---|
 | `id` | 任务标识，与文件名一致 |
+| `version` | 任务版本（默认 1）。需求或验收口径修正后 +1；**不同版本的结果不可直接比较** |
 | `requirement` | 给 agent 的自然语言需求 |
 | `language` | 语言 id；用于工具链探测与命令选择 |
 | `workspace` | 预置文件（相对路径 → 内容）；有内容时会提交一次**基线** |
@@ -41,6 +42,13 @@ uv run devagent evals run --task py-cli-calc --repeat 1
 | `expect.max_questions` | 含糊需求任务允许的最大提问数（默认 3） |
 | `expect.requires_backend` | 需要已验证的沙箱后端（如 `seatbelt`），不满足则 skip |
 | `notes` | 这个任务在验什么 |
+
+## 参考解与验收体检
+
+`evals/references/<task_id>/` 存放**agent 不可见**的参考解（`solution/`）、
+故意写错的解（`wrong/`）和以行为为判据任务的模拟轨迹（`trajectory.json`）。
+用 `uv run python scripts/check_acceptance_health.py` 校准黑盒验收本身：
+参考解必须过、空项目必须败、错误解必须败。
 
 ## 黑盒验收（`evals/acceptance/<task_id>/check.py`）
 

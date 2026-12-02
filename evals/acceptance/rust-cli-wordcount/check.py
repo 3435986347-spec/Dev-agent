@@ -24,8 +24,9 @@ def check(ws):
 
         for flag, expected in (("-l", "2"), ("-w", "3"), ("-c", "6")):
             single = run(ws, [str(binary), flag, str(sample)])
+            # 与真实 wc 一致：带开关时也允许在数字后面附带文件名（v2 修正）
             expect(
-                single.stdout.strip() == expected,
+                single.stdout.split()[:1] == [expected],
                 f"{flag} 输出 {single.stdout!r}，期望 {expected}",
             )
 

@@ -1,0 +1,4 @@
+# 2026-12-02 13:31:17 | commit: 7db6ef5
+# M8.2 go/rust 任务 v2 重跑：v1 的 -l/-w/-c 验收要求输出恰好是数字，与「与 wc 一致」矛盾
+$ uv run devagent evals run --task go-cli-wordcount --task rust-cli-wordcount --repeat 5 --jobs 1
+2026-12-02 13:31:18 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env

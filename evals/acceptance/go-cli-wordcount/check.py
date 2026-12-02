@@ -26,12 +26,13 @@ def check(ws):
             expect(numbers[1] == "3", f"词数应为 3，得到 {numbers[1]}")
             expect(numbers[2] == "6", f"字节数应为 6，得到 {numbers[2]}")
 
+            # 与真实 wc 一致：带开关时也允许在数字后面附带文件名（v2 修正）
             lines = run(ws, [binary, "-l", str(sample)])
-            expect(lines.stdout.strip() == "2", f"-l 输出 {lines.stdout!r}")
+            expect(lines.stdout.split()[:1] == ["2"], f"-l 输出 {lines.stdout!r}")
             words = run(ws, [binary, "-w", str(sample)])
-            expect(words.stdout.strip() == "3", f"-w 输出 {words.stdout!r}")
+            expect(words.stdout.split()[:1] == ["3"], f"-w 输出 {words.stdout!r}")
             chars = run(ws, [binary, "-c", str(sample)])
-            expect(chars.stdout.strip() == "6", f"-c 输出 {chars.stdout!r}")
+            expect(chars.stdout.split()[:1] == ["6"], f"-c 输出 {chars.stdout!r}")
 
             missing = run(ws, [binary, f"{scratch}/nope.txt"])
             expect(missing.returncode != 0, "文件不存在时必须非零退出")

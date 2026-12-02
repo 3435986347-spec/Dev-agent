@@ -1,0 +1,41 @@
+# 2026-12-02 12:50:02 | commit: 7db6ef5
+# M8.2 补跑 go/rust：首轮 0/5 的原因是黑盒验收子进程 PATH 缺 go/cargo（harness 缺陷，非模型失败）
+# 修复：eval/acceptance.py 给验收子进程补 toolchain_path（commit 7db6ef5）
+$ uv run devagent evals run --task go-cli-wordcount --task rust-cli-wordcount --repeat 5 --jobs 1
+2026-12-02 12:50:03 [info     ] env_file_loaded                keys=['DEVAGENT_LLM_API_KEY', 'DEVAGENT_LLM_BASE_URL', 'DEVAGENT_LLM_MODEL'] path=/Users/mingzhang.huang/.config/devagent/env
+2026-12-02 12:51:34 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:51:42 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:53:18 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=clarifier strategy=tool
+2026-12-02 12:54:13 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:56:48 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:59:46 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:59:55 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:00:04 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=coder strategy=json
+2026-12-02 13:04:26 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:05:33 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:08:04 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:09:19 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:09:23 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:14:48 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:14:56 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:21:08 [warning  ] response_truncated             completion_tokens=20000 model=deepseek-flash reasoning_tokens=20000
+2026-12-02 13:21:08 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:22:41 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 13:26:59 [info     ] eval_task_done                 pass_rate=0.0 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 '2 /Users/mingzhang.huang/developer/coding agent/runs/202612" status=fail task=go-cli-wordcount
+2026-12-02 13:30:22 [info     ] eval_task_done                 pass_rate=0.0 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: -l 输出 '2 /var/folders/j5/7p7ks_q516q4vdxpxv5n9qnc0000gp/T/tmpmcqbn" status=fail task=rust-cli-wordcount
+┏━━━━━━━━━━━┳━━━━━━┳━━━┳━━━━━━━━━━┳━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┓
+┃ 任务      ┃ 状态 ┃ n ┃ 单次通 … ┃ 步数(均 … ┃ 耗时(均… ┃ tokens  ┃ 说明      ┃
+┡━━━━━━━━━━━╇━━━━━━╇━━━╇━━━━━━━━━━╇━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━┩
+│ go-cli-w… │ 失败 │ 5 │ 0%       │ 12±3      │ 242s±139 │ 539,475 │ 最终阶段… │
+│           │      │   │          │           │          │         │ blocked … │
+│           │      │   │          │           │          │         │ 3，转人 … │
+│ rust-cli… │ 失败 │ 5 │ 0%       │ 15±3      │ 233s±60  │ 596,749 │ 最终阶段… │
+│           │      │   │          │           │          │         │ blocked … │
+│           │      │   │          │           │          │         │ 3，转人 … │
+└───────────┴──────┴───┴──────────┴───────────┴──────────┴─────────┴───────────┘
+
+通过 0 / 不稳定 0 / 失败 2 / 跳过 0
+单次通过率 0%（0/10）　稳定任务率 0%（0/2）　加权得分 0.00
+配置：后端 local / --jobs 1 / --repeat 5 / commit 7db6ef5
+报告：docs/evidence/M8/31_jobs1_rerun_report.md
+exit=2

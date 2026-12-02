@@ -208,8 +208,9 @@ def render(summary: EvalSummary, *, evidence_root: Path = Path("docs/evidence"))
         n_cell = f"{item.attempt_count}"
         if item.sample_small:
             n_cell += "（样本小）"
+        name_cell = f"`{item.task_id}` v{item.version}"
         add(
-            f"| `{item.task_id}` | {item.language or '-'} | {_status_cell(item)} | {n_cell} | "
+            f"| {name_cell} | {item.language or '-'} | {_status_cell(item)} | {n_cell} | "
             f"{item.pass_rate:.0%} | {steps_mean:.0f}±{steps_sd:.0f} | "
             f"{dur_mean:.0f}s±{dur_sd:.0f} | {item.tokens:,} | "
             f"{_fmt_cost(item)} | {checks or '-'} |"

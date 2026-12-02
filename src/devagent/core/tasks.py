@@ -24,6 +24,8 @@ class TaskSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
+    # 任务版本：需求或验收口径修正后 +1。**不同版本的结果不能直接比较**。
+    version: int = 1
     requirement: str
     language: str | None = None
     # 相对工作区路径 -> 文件内容

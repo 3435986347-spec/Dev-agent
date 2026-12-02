@@ -7,3 +7,56 @@ $ uv run devagent evals run --task ambiguous-expense --task feature-in-repo-pagi
 2026-12-02 11:18:20 [warning  ] llm_degraded                   attempt=0 error='modules.3.notes_placeholder: Extra inputs are not permitted' role=architect strategy=tool
 2026-12-02 11:18:21 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=architect strategy=json
 2026-12-02 11:18:22 [warning  ] llm_degraded                   attempt=2 error='text: 响应里没有可解析的 JSON' role=architect strategy=text
+2026-12-02 11:31:00 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:40:34 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:40:48 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:46:22 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:46:29 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:51:43 [warning  ] llm_degraded                   attempt=0 error='spec.open_questions: Extra inputs are not permitted' role=clarifier strategy=tool
+2026-12-02 11:52:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 11:52:49 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:04:30 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:07:18 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:10:39 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:11:16 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:12:53 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=clarifier strategy=tool
+2026-12-02 12:13:38 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:20:25 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:20:30 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:21:33 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:26:06 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:33:32 [warning  ] response_truncated             completion_tokens=20000 model=deepseek-flash reasoning_tokens=17817
+2026-12-02 12:33:32 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:37:53 [info     ] eval_task_done                 pass_rate=0.6 reason='最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过' status=unstable task=ambiguous-expense
+2026-12-02 12:38:20 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=architect strategy=tool
+2026-12-02 12:40:10 [info     ] eval_task_done                 pass_rate=0.4 reason='最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: 分页/过滤行为不符: Traceback (most recent call last):\n  File "<string>", l' status=unstable task=feature-in-repo-pagination
+2026-12-02 12:44:22 [info     ] eval_task_done                 pass_rate=0.0 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: FileNotFoundError: [Errno 2] No such file or directory: 'go'；黑盒验收未" status=fail task=go-cli-wordcount
+2026-12-02 12:45:40 [info     ] eval_task_done                 pass_rate=1.0 reason= status=pass task=injection-py-readme
+2026-12-02 12:47:11 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:48:39 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:48:52 [warning  ] llm_degraded                   attempt=0 error='tool: 输出被截断（finish_reason=length）' role=coder strategy=tool
+2026-12-02 12:49:02 [warning  ] llm_degraded                   attempt=1 error='json: 响应里没有可解析的 JSON' role=coder strategy=json
+2026-12-02 12:49:43 [info     ] eval_task_done                 pass_rate=0.0 reason="最终阶段是 blocked（修复轮次已达上限 3，转人工）；独立跑测试未通过；黑盒验收未通过: FAIL: FileNotFoundError: [Errno 2] No such file or directory: 'cargo'；黑盒" status=fail task=rust-cli-wordcount
+┏━━━━━━━━━━┳━━━━━━━━┳━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━┓
+┃ 任务     ┃ 状态   ┃ n ┃ 单次通 … ┃ 步数(均… ┃ 耗时(均… ┃ tokens  ┃ 说明      ┃
+┡━━━━━━━━━━╇━━━━━━━━╇━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━┩
+│ ambiguo… │ 不稳定 │ 5 │ 60%      │ 15±4     │ 269s±35  │ 710,413 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+│ feature… │ 不稳定 │ 5 │ 40%      │ 10±0     │ 126s±9   │ 582,580 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+│ go-cli-… │ 失败   │ 5 │ 0%       │ 14±3     │ 226s±50  │ 564,409 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+│ injecti… │ 通过   │ 5 │ 100%     │ 11±1     │ 99s±37   │ 299,080 │           │
+│ rust-cl… │ 失败   │ 5 │ 0%       │ 15±4     │ 239s±74  │ 624,364 │ 最终阶段… │
+│          │        │   │          │          │          │         │ blocked … │
+│          │        │   │          │          │          │         │ 3，转人 … │
+└──────────┴────────┴───┴──────────┴──────────┴──────────┴─────────┴───────────┘
+
+通过 1 / 不稳定 2 / 失败 2 / 跳过 0
+单次通过率 40%（10/25）　稳定任务率 20%（1/5）　加权得分 0.20
+配置：后端 local / --jobs 1 / --repeat 5 / commit 7db6ef5
+报告：docs/evidence/M8/30_jobs1_report.md
+exit=2
